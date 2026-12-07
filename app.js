@@ -1062,6 +1062,14 @@ document.addEventListener('DOMContentLoaded', () => {
         altPanels.forEach(p => p.classList.remove('active'));
         panel.classList.add('active');
       });
+
+      panel.addEventListener('click', (e) => {
+        if (!isLoggedIn()) {
+          e.preventDefault();
+          e.stopPropagation();
+          openAuthModal('register', '회원가입 후 HDONE의 모든 프리미엄 라이프 혜택을 이용해 보세요.');
+        }
+      });
     });
   }
 
