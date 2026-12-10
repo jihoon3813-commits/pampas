@@ -105,6 +105,210 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/'/g, "&#039;");
   };
 
+  // ==========================================
+  // Mobile Back Button, Modal History & Exit Guard Manager
+  // ==========================================
+  const exitConfirmModal = document.getElementById('exitConfirmModal');
+  const cancelExitBtn = document.getElementById('cancelExitBtn');
+  const confirmExitBtn = document.getElementById('confirmExitBtn');
+
+  const overlayStack = [];
+  let pendingHistoryBack = 0;
+  let ignorePopstateCount = 0;
+  let backFlushTimer = null;
+  let guardUserActivated = false;
+  let isConfirmedExit = false;
+
+  const isOverlayActiveInDom = (id) => {
+    const el = document.getElementById(id);
+    if (!el) return false;
+    return id === 'navMenu' ? el.classList.contains('open') : el.classList.contains('active');
+  };
+
+  const syncBodyOverflow = () => {
+    const hasBlockingModal =
+      (exitConfirmModal && exitConfirmModal.classList.contains('active')) ||
+      overlayStack.some(id => id !== 'navMenu' && isOverlayActiveInDom(id));
+    document.body.style.overflow = hasBlockingModal ? 'hidden' : '';
+  };
+
+  const flushHistoryBack = () => {
+    backFlushTimer = null;
+    if (pendingHistoryBack > 0) {
+      const steps = pendingHistoryBack;
+      pendingHistoryBack = 0;
+      ignorePopstateCount += steps;
+      history.go(-steps);
+    }
+  };
+
+  const scheduleHistoryBack = () => {
+    pendingHistoryBack += 1;
+    if (!backFlushTimer) {
+      backFlushTimer = setTimeout(flushHistoryBack, 0);
+    }
+  };
+
+  const pushOrReplaceHistoryState = (stateObj, url = location.href) => {
+    if (pendingHistoryBack > 0) {
+      pendingHistoryBack -= 1;
+      history.replaceState(stateObj, '', url);
+    } else {
+      history.pushState(stateObj, '', url);
+    }
+  };
+
+  const registerOverlayOpen = (id) => {
+    if (!id) return;
+    if (!overlayStack.includes(id)) {
+      overlayStack.push(id);
+      pushOrReplaceHistoryState({ __hdoneOverlay: id, depth: overlayStack.length }, location.href);
+    }
+    syncBodyOverflow();
+  };
+
+  const registerOverlayClose = (id, { fromPopstate = false } = {}) => {
+    const idx = overlayStack.lastIndexOf(id);
+    if (idx !== -1) {
+      overlayStack.splice(idx, 1);
+      if (!fromPopstate && history.state && history.state.__hdoneOverlay === id) {
+        scheduleHistoryBack();
+      }
+    }
+    syncBodyOverflow();
+  };
+
+  const closeOverlayById = (id, { fromPopstate = false } = {}) => {
+    const el = document.getElementById(id);
+    if (id === 'navMenu') {
+      if (el) el.classList.remove('open');
+      const toggleBtn = document.getElementById('menuToggle');
+      if (toggleBtn) {
+        toggleBtn.classList.remove('open');
+        toggleBtn.setAttribute('aria-label', '메뉴 열기');
+      }
+    } else if (el) {
+      el.classList.remove('active');
+    }
+    registerOverlayClose(id, { fromPopstate });
+  };
+
+  const navigateToSection = (hash) => {
+    if (!hash || !hash.startsWith('#')) return;
+    const targetEl = document.querySelector(hash);
+    if (!targetEl) return;
+
+    if (location.hash !== hash) {
+      pushOrReplaceHistoryState({ __hdonePage: true, hash }, hash);
+    }
+    targetEl.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const ensureHistoryInitialized = () => {
+    const currentHash = location.hash || '';
+    if (!history.state || (!history.state.__hdoneRoot && !history.state.__hdoneGuard && !history.state.__hdonePage && !history.state.__hdoneOverlay)) {
+      history.replaceState({ __hdoneRoot: true, hash: currentHash }, '', location.href);
+      history.pushState({ __hdoneGuard: true, hash: currentHash }, '', location.href);
+    }
+  };
+
+  const reinforceGuardOnFirstGesture = () => {
+    if (guardUserActivated) return;
+    guardUserActivated = true;
+
+    const activeOverlays = overlayStack.filter(isOverlayActiveInDom);
+    const currentHash = location.hash || '';
+    if (history.state && (history.state.__hdoneGuard || history.state.__hdoneOverlay === 'promoModal')) {
+      history.replaceState({ __hdoneRoot: true, hash: currentHash }, '', location.href);
+      history.pushState({ __hdoneGuard: true, hash: currentHash }, '', location.href);
+      activeOverlays.forEach((id, idx) => {
+        history.pushState({ __hdoneOverlay: id, depth: idx + 1 }, '', location.href);
+      });
+    }
+  };
+
+  ensureHistoryInitialized();
+  ['pointerdown', 'keydown', 'click'].forEach(evtName => {
+    window.addEventListener(evtName, reinforceGuardOnFirstGesture, { capture: true, passive: true, once: true });
+  });
+
+  if (cancelExitBtn) {
+    cancelExitBtn.addEventListener('click', () => {
+      if (exitConfirmModal) exitConfirmModal.classList.remove('active');
+      syncBodyOverflow();
+      history.pushState({ __hdoneGuard: true, hash: location.hash || '' }, '', location.href);
+    });
+  }
+
+  if (exitConfirmModal) {
+    exitConfirmModal.addEventListener('click', (e) => {
+      if (e.target === exitConfirmModal) {
+        exitConfirmModal.classList.remove('active');
+        syncBodyOverflow();
+        history.pushState({ __hdoneGuard: true, hash: location.hash || '' }, '', location.href);
+      }
+    });
+  }
+
+  if (confirmExitBtn) {
+    confirmExitBtn.addEventListener('click', () => {
+      isConfirmedExit = true;
+      if (exitConfirmModal) exitConfirmModal.classList.remove('active');
+      syncBodyOverflow();
+      history.back();
+    });
+  }
+
+  window.addEventListener('popstate', (e) => {
+    if (isConfirmedExit) return;
+
+    if (ignorePopstateCount > 0) {
+      ignorePopstateCount -= 1;
+      return;
+    }
+
+    // If exit confirmation modal is already open and user presses Back again -> exit site
+    if (exitConfirmModal && exitConfirmModal.classList.contains('active')) {
+      exitConfirmModal.classList.remove('active');
+      syncBodyOverflow();
+      isConfirmedExit = true;
+      history.back();
+      return;
+    }
+
+    // 1. Close topmost open modal/popup/drawer
+    while (overlayStack.length > 0) {
+      const topId = overlayStack[overlayStack.length - 1];
+      if (isOverlayActiveInDom(topId)) {
+        closeOverlayById(topId, { fromPopstate: true });
+        return;
+      }
+      overlayStack.pop();
+    }
+
+    const state = e.state;
+
+    // 2. Navigate back to previous section/page state within homepage
+    if (state && (state.__hdonePage || state.__hdoneGuard)) {
+      const targetHash = state.hash || '';
+      if (targetHash && targetHash.startsWith('#')) {
+        const targetEl = document.querySelector(targetHash);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth' });
+        }
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    // 3. Reached root -> ask user before leaving homepage
+    if (exitConfirmModal) {
+      exitConfirmModal.classList.add('active');
+      syncBodyOverflow();
+    }
+  });
+
   // Custom alert modal display helper
   const customAlertModal = document.getElementById('customAlertModal');
   const customAlertTitle = document.getElementById('customAlertTitle');
@@ -116,14 +320,13 @@ document.addEventListener('DOMContentLoaded', () => {
       customAlertTitle.textContent = title;
       customAlertContent.innerHTML = detailsHtml;
       customAlertModal.classList.add('active');
-      document.body.style.overflow = 'hidden';
+      registerOverlayOpen('customAlertModal');
     }
   };
 
   if (closeCustomAlertBtn && customAlertModal) {
     closeCustomAlertBtn.addEventListener('click', () => {
-      customAlertModal.classList.remove('active');
-      document.body.style.overflow = '';
+      closeOverlayById('customAlertModal');
     });
   }
 
@@ -301,13 +504,12 @@ document.addEventListener('DOMContentLoaded', () => {
       authModalDesc.textContent = noticeMessage;
     }
     authModal.classList.add('active');
-    document.body.style.overflow = 'hidden';
+    registerOverlayOpen('authModal');
   };
 
   const closeAuthModal = () => {
     if (!authModal) return;
-    authModal.classList.remove('active');
-    document.body.style.overflow = '';
+    closeOverlayById('authModal');
   };
 
   if (closeAuthModalBtn) {
@@ -335,8 +537,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (headerLoginBtn) headerLoginBtn.addEventListener('click', () => openAuthModal('login'));
   if (mobileLoginBtn) {
     mobileLoginBtn.addEventListener('click', () => {
-      if (navMenu) navMenu.classList.remove('open');
-      if (menuToggle) menuToggle.classList.remove('open');
+      closeOverlayById('navMenu');
       openAuthModal('login');
     });
   }
@@ -351,8 +552,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (headerLogoutBtn) headerLogoutBtn.addEventListener('click', handleLogout);
   if (mobileLogoutBtn) {
     mobileLogoutBtn.addEventListener('click', () => {
-      if (navMenu) navMenu.classList.remove('open');
-      if (menuToggle) menuToggle.classList.remove('open');
+      closeOverlayById('navMenu');
       handleLogout();
     });
   }
@@ -589,6 +789,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const isOpen = navMenu.classList.toggle('open');
       menuToggle.classList.toggle('open');
       menuToggle.setAttribute('aria-label', isOpen ? '메뉴 닫기' : '메뉴 열기');
+      if (isOpen) {
+        registerOverlayOpen('navMenu');
+      } else {
+        registerOverlayClose('navMenu');
+      }
     });
   }
 
@@ -598,21 +803,35 @@ document.addEventListener('DOMContentLoaded', () => {
       const href = link.getAttribute('href');
       // Benefits and Announcement sections are publicly viewable
       if (href === '#benefits' || href === '#announcement' || href === '#hero') {
-        if (navMenu) navMenu.classList.remove('open');
-        if (menuToggle) menuToggle.classList.remove('open');
+        e.preventDefault();
+        closeOverlayById('navMenu');
+        navigateToSection(href);
         return;
       }
 
       if (!isLoggedIn()) {
         e.preventDefault();
         e.stopPropagation();
-        if (navMenu) navMenu.classList.remove('open');
-        if (menuToggle) menuToggle.classList.remove('open');
+        closeOverlayById('navMenu');
         openAuthModal('login', '로그인 상태에서만 메뉴에 접속하실 수 있습니다. 먼저 로그인해 주세요.');
         return;
       }
-      if (navMenu) navMenu.classList.remove('open');
-      if (menuToggle) menuToggle.classList.remove('open');
+      e.preventDefault();
+      closeOverlayById('navMenu');
+      navigateToSection(href);
+    });
+  });
+
+  // Track section navigation for non-nav hash links (e.g., logo, hero buttons)
+  document.querySelectorAll('a[href^="#"]:not(.nav-link):not(.open-consult-modal):not(.legal-link)').forEach(anchor => {
+    anchor.addEventListener('click', (e) => {
+      const href = anchor.getAttribute('href');
+      if (!href || href === '#') return;
+      if (anchor.closest('#hero .hero-actions') && href !== '#benefits' && href !== '#announcement' && !isLoggedIn()) {
+        return;
+      }
+      e.preventDefault();
+      navigateToSection(href);
     });
   });
 
@@ -774,7 +993,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (consultModal) {
         consultModal.classList.add('active');
-        document.body.style.overflow = 'hidden'; // Prevent background scrolling
+        registerOverlayOpen('consultModal');
       }
     });
   });
@@ -787,23 +1006,21 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       inquiryModal.classList.add('active');
-      document.body.style.overflow = 'hidden';
+      registerOverlayOpen('inquiryModal');
     });
   }
 
   // Close Consultation Modal
   if (closeConsultBtn && consultModal) {
     closeConsultBtn.addEventListener('click', () => {
-      consultModal.classList.remove('active');
-      document.body.style.overflow = '';
+      closeOverlayById('consultModal');
     });
   }
 
   // Close 1:1 Inquiry Modal
   if (closeInquiryBtn && inquiryModal) {
     closeInquiryBtn.addEventListener('click', () => {
-      inquiryModal.classList.remove('active');
-      document.body.style.overflow = '';
+      closeOverlayById('inquiryModal');
     });
   }
 
@@ -812,8 +1029,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (modal) {
       modal.addEventListener('click', (e) => {
         if (e.target === modal) {
-          modal.classList.remove('active');
-          document.body.style.overflow = '';
+          closeOverlayById(modal.id);
         }
       });
     }
@@ -835,7 +1051,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       serviceDetailModal.classList.add('active');
-      document.body.style.overflow = 'hidden';
+      registerOverlayOpen('serviceDetailModal');
     });
   }
 
@@ -847,7 +1063,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (serviceDetailModal) {
       serviceDetailModal.classList.add('active');
-      document.body.style.overflow = 'hidden';
+      registerOverlayOpen('serviceDetailModal');
       
       // Find the tab button with the matching data-tab
       const targetBtn = Array.from(serviceTabBtns).find(btn => btn.getAttribute('data-tab') === tabName);
@@ -870,8 +1086,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Close Service Detail Modal
   if (closeServiceDetailBtn && serviceDetailModal) {
     closeServiceDetailBtn.addEventListener('click', () => {
-      serviceDetailModal.classList.remove('active');
-      document.body.style.overflow = '';
+      closeOverlayById('serviceDetailModal');
     });
   }
 
@@ -898,7 +1113,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (modalServiceConsultBtn) {
     modalServiceConsultBtn.addEventListener('click', () => {
       if (serviceDetailModal) {
-        serviceDetailModal.classList.remove('active');
+        closeOverlayById('serviceDetailModal');
       }
     });
   }
@@ -1007,10 +1222,8 @@ document.addEventListener('DOMContentLoaded', () => {
         <div style="display: flex; justify-content: space-between; margin-bottom: 12px;"><span>희망 시간</span><span style="font-weight: 600; color: #0F172A;">${escapeHtml(consultTimeText)}</span></div>
         <div style="color: #64748B; font-size: 12px; margin-top: 10px; text-align: center;">신속히 안내해 드리겠습니다. 감사합니다.</div>
       `;
+      closeOverlayById('consultModal');
       window.showCustomAlert('상담 접수 완료', detailsHtml);
-      
-      consultModal.classList.remove('active');
-      document.body.style.overflow = '';
       modalConsultForm.reset();
     });
   }
@@ -1044,10 +1257,8 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div style="color: #64748B; font-size: 12px; margin-top: 10px; text-align: center;">빠른 시일 내에 답변드리겠습니다. 감사합니다.</div>
       `;
+      closeOverlayById('inquiryModal');
       window.showCustomAlert('1:1 문의 접수 완료', detailsHtml);
-      
-      inquiryModal.classList.remove('active');
-      document.body.style.overflow = '';
       modalInquiryForm.reset();
     });
   }
@@ -1227,7 +1438,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const showPromoModal = () => {
     if (promoModal && activeSlideIndices.length > 0) {
       promoModal.classList.add('active');
-      document.body.style.overflow = 'hidden';
+      registerOverlayOpen('promoModal');
     }
   };
 
@@ -1270,8 +1481,7 @@ document.addEventListener('DOMContentLoaded', () => {
     activeSlideIndices.splice(currentPromoSlide, 1);
 
     if (activeSlideIndices.length === 0) {
-      if (promoModal) promoModal.classList.remove('active');
-      document.body.style.overflow = '';
+      closeOverlayById('promoModal');
     } else {
       if (currentPromoSlide >= activeSlideIndices.length) {
         currentPromoSlide = activeSlideIndices.length - 1;
@@ -1349,7 +1559,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const openLegalModal = (tabName) => {
     if (!legalModal) return;
     legalModal.classList.add('active');
-    document.body.style.overflow = 'hidden';
+    registerOverlayOpen('legalModal');
 
     // Switch tab active states
     legalTabBtns.forEach(btn => {
@@ -1372,8 +1582,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const closeLegalModal = () => {
     if (legalModal) {
-      legalModal.classList.remove('active');
-      document.body.style.overflow = '';
+      closeOverlayById('legalModal');
     }
   };
 

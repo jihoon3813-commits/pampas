@@ -140,26 +140,148 @@ const initAdmin = () => {
   }
   const mobileNavToggle = document.getElementById('mobileNavToggle');
   const sidebarOverlay = document.getElementById('sidebarOverlay');
-  
+  const adminExitConfirmModal = document.getElementById('adminExitConfirmModal');
+  const adminCancelExitBtn = document.getElementById('adminCancelExitBtn');
+  const adminConfirmExitBtn = document.getElementById('adminConfirmExitBtn');
+
+  let currentAdminTab = 'list';
+  let adminPendingBack = 0;
+  let adminIgnorePopstate = 0;
+  let adminBackTimer = null;
+  let adminGuardActivated = false;
+  let adminConfirmedExit = false;
+
+  const flushAdminBack = () => {
+    adminBackTimer = null;
+    if (adminPendingBack > 0) {
+      const steps = adminPendingBack;
+      adminPendingBack = 0;
+      adminIgnorePopstate += steps;
+      history.go(-steps);
+    }
+  };
+
+  const scheduleAdminBack = () => {
+    adminPendingBack += 1;
+    if (!adminBackTimer) {
+      adminBackTimer = setTimeout(flushAdminBack, 0);
+    }
+  };
+
+  const pushOrReplaceAdminState = (stateObj) => {
+    if (adminPendingBack > 0) {
+      adminPendingBack -= 1;
+      history.replaceState(stateObj, '', location.href);
+    } else {
+      history.pushState(stateObj, '', location.href);
+    }
+  };
+
+  if (!history.state || (!history.state.__hdoneAdminRoot && !history.state.__hdoneAdminGuard && !history.state.__hdoneAdminTab && !history.state.__hdoneAdminSidebar)) {
+    history.replaceState({ __hdoneAdminRoot: true }, '', location.href);
+    history.pushState({ __hdoneAdminGuard: true, tab: currentAdminTab }, '', location.href);
+  }
+
+  const reinforceAdminGuard = () => {
+    if (adminGuardActivated) return;
+    adminGuardActivated = true;
+    if (history.state && history.state.__hdoneAdminGuard) {
+      history.replaceState({ __hdoneAdminRoot: true }, '', location.href);
+      history.pushState({ __hdoneAdminGuard: true, tab: currentAdminTab }, '', location.href);
+    }
+  };
+  ['pointerdown', 'keydown', 'click'].forEach(evtName => {
+    window.addEventListener(evtName, reinforceAdminGuard, { capture: true, passive: true, once: true });
+  });
+
+  if (adminCancelExitBtn && adminExitConfirmModal) {
+    adminCancelExitBtn.addEventListener('click', () => {
+      adminExitConfirmModal.style.display = 'none';
+      history.pushState({ __hdoneAdminGuard: true, tab: currentAdminTab }, '', location.href);
+    });
+    adminExitConfirmModal.addEventListener('click', (e) => {
+      if (e.target === adminExitConfirmModal) {
+        adminExitConfirmModal.style.display = 'none';
+        history.pushState({ __hdoneAdminGuard: true, tab: currentAdminTab }, '', location.href);
+      }
+    });
+  }
+
+  if (adminConfirmExitBtn && adminExitConfirmModal) {
+    adminConfirmExitBtn.addEventListener('click', () => {
+      adminConfirmedExit = true;
+      adminExitConfirmModal.style.display = 'none';
+      history.back();
+      setTimeout(() => { window.close(); }, 180);
+    });
+  }
+
+  const closeMobileSidebar = ({ fromPopstate = false } = {}) => {
+    const wasOpen = sidebarNode.classList.contains('open');
+    sidebarNode.classList.remove('open');
+    if (sidebarOverlay) sidebarOverlay.classList.remove('active');
+    if (wasOpen && !fromPopstate && history.state && history.state.__hdoneAdminSidebar) {
+      scheduleAdminBack();
+    }
+  };
+
   if (mobileNavToggle && sidebarOverlay) {
     const toggleMobileSidebar = () => {
-      sidebarNode.classList.toggle('open');
+      const isOpen = sidebarNode.classList.toggle('open');
       sidebarOverlay.classList.toggle('active');
-    };
-
-    const closeMobileSidebar = () => {
-      sidebarNode.classList.remove('open');
-      sidebarOverlay.classList.remove('active');
+      if (isOpen) {
+        pushOrReplaceAdminState({ __hdoneAdminSidebar: true });
+      } else if (history.state && history.state.__hdoneAdminSidebar) {
+        scheduleAdminBack();
+      }
     };
 
     mobileNavToggle.addEventListener('click', toggleMobileSidebar);
-    sidebarOverlay.addEventListener('click', closeMobileSidebar);
+    sidebarOverlay.addEventListener('click', () => closeMobileSidebar());
 
     // Also close drawer when clicking a menu item
     document.querySelectorAll('.sidebar-menu .menu-item').forEach(item => {
-      item.addEventListener('click', closeMobileSidebar);
+      item.addEventListener('click', () => closeMobileSidebar());
     });
   }
+
+  window.addEventListener('popstate', (e) => {
+    if (adminConfirmedExit) return;
+
+    if (adminIgnorePopstate > 0) {
+      adminIgnorePopstate -= 1;
+      return;
+    }
+
+    if (adminExitConfirmModal && adminExitConfirmModal.style.display === 'flex') {
+      adminExitConfirmModal.style.display = 'none';
+      adminConfirmedExit = true;
+      history.back();
+      return;
+    }
+
+    if (sidebarNode && sidebarNode.classList.contains('open')) {
+      closeMobileSidebar({ fromPopstate: true });
+      return;
+    }
+
+    const state = e.state;
+    if (state && state.__hdoneAdminTab) {
+      switchTab(state.__hdoneAdminTab, { pushHistory: false });
+      return;
+    }
+
+    if (state && state.__hdoneAdminGuard) {
+      if (sidebarNode && sidebarNode.style.display !== 'none') {
+        switchTab(state.tab || 'list', { pushHistory: false });
+      }
+      return;
+    }
+
+    if (adminExitConfirmModal) {
+      adminExitConfirmModal.style.display = 'flex';
+    }
+  });
 
 
   async function showDashboard() {
@@ -170,7 +292,7 @@ const initAdmin = () => {
     
     sidebarNode.style.display = 'flex';
     mainConsoleNode.style.display = 'flex';
-    await switchTab('list');
+    await switchTab('list', { pushHistory: false });
   }
 
   function hideDashboard() {
@@ -185,7 +307,11 @@ const initAdmin = () => {
   }
 
   // Tabs handling
-  async function switchTab(tab) {
+  async function switchTab(tab, { pushHistory = true } = {}) {
+    if (pushHistory && tab !== currentAdminTab) {
+      pushOrReplaceAdminState({ __hdoneAdminTab: tab });
+    }
+    currentAdminTab = tab;
     menuBtnList.classList.remove('active');
     menuBtnInquiry.classList.remove('active');
     menuBtnPassword.classList.remove('active');

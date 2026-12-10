@@ -1276,6 +1276,20 @@
     </div>
   </div>
 
+  <!-- Exit Confirmation Modal -->
+  <div id="adminExitConfirmModal" style="display: none; position: fixed; inset: 0; z-index: 10010; background: rgba(13, 18, 31, 0.85); backdrop-filter: blur(8px); align-items: center; justify-content: center;">
+    <div style="max-width: 390px; width: 90%; padding: 34px 26px; background: #FFF; border: 1px solid #E2E8F0; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.22);">
+      <h3 style="font-size: 18px; font-weight: 700; color: #0D121F; margin: 0 0 10px 0;">페이지를 나가시겠습니까?</h3>
+      <p style="font-size: 13.5px; color: #64748B; line-height: 1.6; margin: 0 0 24px 0;">
+        뒤로가기 버튼을 한 번 더 누르거나<br>‘나가기’를 선택하시면 관리자 페이지를 벗어납니다.
+      </p>
+      <div style="display: flex; gap: 10px;">
+        <button type="button" id="adminCancelExitBtn" style="flex: 1; padding: 12px; font-size: 13px; font-weight: 600; cursor: pointer; background: #FFF; color: #0D121F; border: 1px solid #CBD5E1; font-family: inherit;">머무르기</button>
+        <button type="button" id="adminConfirmExitBtn" style="flex: 1; padding: 12px; font-size: 13px; font-weight: 600; cursor: pointer; background: #0D121F; color: #FFF; border: none; font-family: inherit;">나가기</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="admin.js"></script>
 </body>
 </html>
