@@ -179,20 +179,25 @@ const initAdmin = () => {
 
   if (!history.state || (!history.state.__hdoneAdminRoot && !history.state.__hdoneAdminGuard && !history.state.__hdoneAdminTab && !history.state.__hdoneAdminSidebar)) {
     history.replaceState({ __hdoneAdminRoot: true }, '', location.href);
-    history.pushState({ __hdoneAdminGuard: true, tab: currentAdminTab }, '', location.href);
   }
 
-  const reinforceAdminGuard = () => {
+  const ensureAdminActivatedGuard = () => {
     if (adminGuardActivated) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+      return;
+    }
     adminGuardActivated = true;
-    if (history.state && history.state.__hdoneAdminGuard) {
-      history.replaceState({ __hdoneAdminRoot: true }, '', location.href);
+    ['pointerup', 'touchend', 'click', 'keydown'].forEach(evtName => {
+      window.removeEventListener(evtName, ensureAdminActivatedGuard, { capture: true });
+    });
+    if (history.state && history.state.__hdoneAdminRoot) {
       history.pushState({ __hdoneAdminGuard: true, tab: currentAdminTab }, '', location.href);
     }
   };
-  ['pointerdown', 'keydown', 'click'].forEach(evtName => {
-    window.addEventListener(evtName, reinforceAdminGuard, { capture: true, passive: true, once: true });
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(evtName => {
+    window.addEventListener(evtName, ensureAdminActivatedGuard, { capture: true, passive: true });
   });
+  ensureAdminActivatedGuard();
 
   if (adminCancelExitBtn && adminExitConfirmModal) {
     adminCancelExitBtn.addEventListener('click', () => {

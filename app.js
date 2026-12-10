@@ -162,7 +162,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!id) return;
     if (!overlayStack.includes(id)) {
       overlayStack.push(id);
-      pushOrReplaceHistoryState({ __hdoneOverlay: id, depth: overlayStack.length }, location.href);
+      if (guardUserActivated || !navigator.userActivation || navigator.userActivation.hasBeenActive) {
+        pushOrReplaceHistoryState({ __hdoneOverlay: id, depth: overlayStack.length }, location.href);
+      }
     }
     syncBodyOverflow();
   };
@@ -208,29 +210,36 @@ document.addEventListener('DOMContentLoaded', () => {
     const currentHash = location.hash || '';
     if (!history.state || (!history.state.__hdoneRoot && !history.state.__hdoneGuard && !history.state.__hdonePage && !history.state.__hdoneOverlay)) {
       history.replaceState({ __hdoneRoot: true, hash: currentHash }, '', location.href);
-      history.pushState({ __hdoneGuard: true, hash: currentHash }, '', location.href);
     }
   };
 
-  const reinforceGuardOnFirstGesture = () => {
+  const ensureUserActivatedGuard = () => {
     if (guardUserActivated) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+      return;
+    }
     guardUserActivated = true;
 
-    const activeOverlays = overlayStack.filter(isOverlayActiveInDom);
+    ['pointerup', 'touchend', 'click', 'keydown'].forEach(evtName => {
+      window.removeEventListener(evtName, ensureUserActivatedGuard, { capture: true });
+    });
+
     const currentHash = location.hash || '';
-    if (history.state && (history.state.__hdoneGuard || history.state.__hdoneOverlay === 'promoModal')) {
-      history.replaceState({ __hdoneRoot: true, hash: currentHash }, '', location.href);
+    if (history.state && history.state.__hdoneRoot) {
       history.pushState({ __hdoneGuard: true, hash: currentHash }, '', location.href);
-      activeOverlays.forEach((id, idx) => {
-        history.pushState({ __hdoneOverlay: id, depth: idx + 1 }, '', location.href);
+      overlayStack.forEach((id, idx) => {
+        if (isOverlayActiveInDom(id)) {
+          history.pushState({ __hdoneOverlay: id, depth: idx + 1 }, '', location.href);
+        }
       });
     }
   };
 
   ensureHistoryInitialized();
-  ['pointerdown', 'keydown', 'click'].forEach(evtName => {
-    window.addEventListener(evtName, reinforceGuardOnFirstGesture, { capture: true, passive: true, once: true });
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(evtName => {
+    window.addEventListener(evtName, ensureUserActivatedGuard, { capture: true, passive: true });
   });
+  ensureUserActivatedGuard();
 
   if (cancelExitBtn) {
     cancelExitBtn.addEventListener('click', () => {
