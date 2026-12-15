@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">HDONE</string>
+    <string name="title_activity_main">HDONE</string>
+    <string name="package_name">com.hdone.membership</string>
+    <string name="custom_url_scheme">com.hdone.membership</string>
+</resources>

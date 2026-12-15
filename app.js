@@ -5,57 +5,52 @@
 
 document.addEventListener('DOMContentLoaded', () => {
 
-  // Convex Endpoints (Primary Production & Dev Fallback)
-  const CONVEX_SITE_URLS = [
-    'https://unique-panda-155.convex.site',
-    'https://modest-gnat-340.convex.site'
-  ];
+  // Convex Endpoint (Separated by Vite build mode: dev -> modest-gnat-340, prod -> unique-panda-155)
+  const IS_DEV_MODE = (import.meta.env?.VITE_APP_ENV || import.meta.env?.MODE) === 'development';
+  const CONVEX_SITE_URL = (
+    import.meta.env?.VITE_CONVEX_SITE_URL ||
+    (IS_DEV_MODE ? 'https://modest-gnat-340.convex.site' : 'https://unique-panda-155.convex.site')
+  ).replace(/\/+$/, '');
 
   const postToConvex = async (endpoint, body) => {
-    let lastError = null;
-    let lastData = null;
-    for (const baseUrl of CONVEX_SITE_URLS) {
-      try {
-        const res = await fetch(`${baseUrl}${endpoint}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify(body)
-        });
-        const data = await res.json();
-        if (data && data.success) {
-          if (endpoint === '/register') {
-            for (const otherUrl of CONVEX_SITE_URLS) {
-              if (otherUrl !== baseUrl) {
-                fetch(`${otherUrl}/register`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(body)
-                }).catch(() => {});
-              }
-            }
-          }
-          return data;
-        }
-        lastData = data;
-      } catch (err) {
-        console.warn(`Fetch notice for ${baseUrl}${endpoint}:`, err);
-        lastError = err;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 14000);
+    try {
+      const res = await fetch(`${CONVEX_SITE_URL}${endpoint}`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(body),
+        credentials: 'omit'
+      });
+      if (!res.ok) {
+        throw new Error(`서버 응답 오류 (${res.status})`);
       }
+      const data = await res.json();
+      return data;
+    } catch (err) {
+      console.warn(`Fetch notice for ${CONVEX_SITE_URL}${endpoint}:`, err);
+      throw err;
+    } finally {
+      clearTimeout(timer);
     }
-    if (lastData) return lastData;
-    throw lastError || new Error('서버 연결 실패');
   };
 
-  // Helper to save consultation data to localStorage and Convex
+  // Helper to save consultation data to localStorage and Convex (Guest stays local-only)
   const saveConsultation = async (userName, userPhone, interestBenefit, consultTime) => {
+    const currentUser = (() => {
+      try { return JSON.parse(localStorage.getItem('hdone_auth_user') || 'null'); } catch { return null; }
+    })();
+    const isGuestPreview = currentUser?.email === 'guest';
     const payload = {
       userName,
       userPhone,
       interestBenefit,
       consultTime,
+      status: isGuestPreview ? '체험 저장' : '대기중',
       date: new Date().toLocaleString()
     };
     
@@ -67,31 +62,42 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error('Error saving consultation locally:', e);
     }
 
-    postToConvex('/submitConsultation', payload).catch(e => {
-      console.warn('Convex consultation sync notice:', e);
-    });
+    if (!isGuestPreview) {
+      postToConvex('/submitConsultation', payload).catch(e => {
+        console.warn('Convex consultation sync notice:', e);
+      });
+    }
+    window.dispatchEvent(new CustomEvent('hdone:record-saved', { detail: { type: 'consultation', payload, preview: isGuestPreview } }));
   };
 
-  // Helper to save 1:1 inquiry data to localStorage and Convex
+  // Helper to save 1:1 inquiry data to localStorage and Convex (Guest stays local-only)
   const saveInquiry = async (userName, userPhone, message) => {
+    const currentUser = (() => {
+      try { return JSON.parse(localStorage.getItem('hdone_auth_user') || 'null'); } catch { return null; }
+    })();
+    const isGuestPreview = currentUser?.email === 'guest';
     const payload = {
       userName,
       userPhone,
       message,
+      status: isGuestPreview ? '체험 저장' : '대기중',
       date: new Date().toLocaleString()
     };
 
     try {
       const list = JSON.parse(localStorage.getItem('pampas_inquiries') || '[]');
-      list.push({ ...payload, id: Date.now(), status: '대기중' });
+      list.push({ ...payload, id: Date.now() });
       localStorage.setItem('pampas_inquiries', JSON.stringify(list));
     } catch (e) {
       console.error('Error saving 1:1 inquiry locally:', e);
     }
 
-    postToConvex('/submitInquiry', payload).catch(e => {
-      console.warn('Convex inquiry sync notice:', e);
-    });
+    if (!isGuestPreview) {
+      postToConvex('/submitInquiry', payload).catch(e => {
+        console.warn('Convex inquiry sync notice:', e);
+      });
+    }
+    window.dispatchEvent(new CustomEvent('hdone:record-saved', { detail: { type: 'inquiry', payload, preview: isGuestPreview } }));
   };
 
   // Helper to escape HTML characters
@@ -264,7 +270,11 @@ document.addEventListener('DOMContentLoaded', () => {
       isConfirmedExit = true;
       if (exitConfirmModal) exitConfirmModal.classList.remove('active');
       syncBodyOverflow();
-      history.back();
+      if (typeof window.__hdoneExitNativeApp === 'function') {
+        window.__hdoneExitNativeApp();
+      } else {
+        history.back();
+      }
     });
   }
 
@@ -474,6 +484,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (mobileLoginBtn) mobileLoginBtn.style.display = 'block';
       if (mobileUserBadge) mobileUserBadge.style.display = 'none';
     }
+    window.dispatchEvent(new CustomEvent('hdone:auth-changed', { detail: { user } }));
   };
 
   // Auth Modal Elements & Controls
@@ -566,41 +577,71 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Daum Postcode Address Search
+  // Daum Postcode Address Search (WebView-safe In-App Embed Layer)
   const btnSearchAddress = document.getElementById('btnSearchAddress');
+  const postcodeLayerModal = document.getElementById('postcodeLayerModal');
+  const postcodeEmbedWrap = document.getElementById('postcodeEmbedWrap');
+  const closePostcodeLayerBtn = document.getElementById('closePostcodeLayerBtn');
+
+  const closePostcodeLayer = () => {
+    if (postcodeLayerModal) {
+      closeOverlayById('postcodeLayerModal');
+    }
+  };
+
+  if (closePostcodeLayerBtn) {
+    closePostcodeLayerBtn.addEventListener('click', closePostcodeLayer);
+  }
+  if (postcodeLayerModal) {
+    postcodeLayerModal.addEventListener('click', (e) => {
+      if (e.target === postcodeLayerModal) closePostcodeLayer();
+    });
+  }
+
   if (btnSearchAddress) {
     btnSearchAddress.addEventListener('click', () => {
       if (typeof daum === 'undefined' || !daum.Postcode) {
         showCustomAlert('주소 검색 안내', '<p>우편번호 검색 서비스를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.</p>');
         return;
       }
-      new daum.Postcode({
-        oncomplete: function(data) {
-          let fullAddr = data.address;
-          let extraAddr = '';
+      const handlePostcodeComplete = function(data) {
+        let fullAddr = data.address;
+        let extraAddr = '';
 
-          if (data.addressType === 'R') {
-            if (data.bname !== '' && /[동|로|가]$/g.test(data.bname)) {
-              extraAddr += data.bname;
-            }
-            if (data.buildingName !== '') {
-              extraAddr += (extraAddr !== '' ? ', ' + data.buildingName : data.buildingName);
-            }
-            // "주소 검색은 괄호안에 주소 모두 보이게하고"
-            if (extraAddr !== '') {
-              fullAddr += ` (${extraAddr})`;
-            }
+        if (data.addressType === 'R') {
+          if (data.bname !== '' && /[동|로|가]$/g.test(data.bname)) {
+            extraAddr += data.bname;
           }
-
-          const regZipcode = document.getElementById('regZipcode');
-          const regAddress = document.getElementById('regAddress');
-          const regDetailAddress = document.getElementById('regDetailAddress');
-
-          if (regZipcode) regZipcode.value = data.zonecode;
-          if (regAddress) regAddress.value = fullAddr;
-          if (regDetailAddress) regDetailAddress.focus();
+          if (data.buildingName !== '') {
+            extraAddr += (extraAddr !== '' ? ', ' + data.buildingName : data.buildingName);
+          }
+          if (extraAddr !== '') {
+            fullAddr += ` (${extraAddr})`;
+          }
         }
-      }).open();
+
+        const regZipcode = document.getElementById('regZipcode');
+        const regAddress = document.getElementById('regAddress');
+        const regDetailAddress = document.getElementById('regDetailAddress');
+
+        if (regZipcode) regZipcode.value = data.zonecode;
+        if (regAddress) regAddress.value = fullAddr;
+        closePostcodeLayer();
+        if (regDetailAddress) regDetailAddress.focus();
+      };
+
+      if (postcodeLayerModal && postcodeEmbedWrap) {
+        postcodeEmbedWrap.innerHTML = '';
+        postcodeLayerModal.classList.add('active');
+        registerOverlayOpen('postcodeLayerModal');
+        new daum.Postcode({
+          oncomplete: handlePostcodeComplete,
+          width: '100%',
+          height: '100%'
+        }).embed(postcodeEmbedWrap);
+      } else {
+        new daum.Postcode({ oncomplete: handlePostcodeComplete }).open();
+      }
     });
   }
 
@@ -1646,6 +1687,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.addEventListener('resize', scrollToMiddlePlan);
 
+  // Expose safe bridge for mobile-app.js (Capacitor & Mobile App UX)
+  window.__hdoneApp = {
+    postToConvex,
+    getAuthUser,
+    clearAuthUser,
+    updateAuthUI,
+    openAuthModal,
+    handleLogout,
+    registerOverlayOpen,
+    closeOverlayById,
+    isOverlayActiveInDom,
+    getTopActiveOverlayId: () => {
+      for (let i = overlayStack.length - 1; i >= 0; i--) {
+        if (isOverlayActiveInDom(overlayStack[i])) return overlayStack[i];
+      }
+      return null;
+    },
+    syncBodyOverflow,
+    navigateToSection,
+    escapeHtml,
+    openConsultModal: () => {
+      const btn = document.querySelector('.open-consult-modal');
+      if (btn) btn.click();
+    },
+    openInquiryModal: () => {
+      const btn = document.querySelector('.open-inquiry-modal');
+      if (btn) btn.click();
+    },
+    openServiceDetailModal: () => {
+      const btn = document.getElementById('openServiceDetailModal');
+      if (btn) btn.click();
+    }
+  };
+  window.dispatchEvent(new CustomEvent('hdone:app-ready'));
 
 });
 

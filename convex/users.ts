@@ -118,3 +118,50 @@ export const list = query({
     return await ctx.db.query("users").collect();
   },
 });
+
+export const deleteAccount = mutation({
+  args: {
+    email: v.string(),
+    password: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const email = args.email.trim().toLowerCase();
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+
+    if (!user) {
+      return { success: false, message: "일치하는 회원 정보를 찾을 수 없습니다." };
+    }
+
+    if (user.password !== args.password) {
+      return { success: false, message: "비밀번호가 일치하지 않습니다." };
+    }
+
+    // Remove associated push tokens
+    const tokens = await ctx.db
+      .query("pushTokens")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .collect();
+    for (const t of tokens) {
+      await ctx.db.delete(t._id);
+    }
+
+    // Remove associated notifications
+    const notifs = await ctx.db
+      .query("notifications")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .collect();
+    for (const n of notifs) {
+      await ctx.db.delete(n._id);
+    }
+
+    await ctx.db.delete(user._id);
+
+    return {
+      success: true,
+      message: "회원 탈퇴 및 계정 데이터 삭제가 완료되었습니다.",
+    };
+  },
+});

@@ -29,4 +29,20 @@ export default defineSchema({
     status: v.optional(v.string()), // '대기중', '처리중', '답변완료', '접수취소'
     date: v.string(),
   }),
+  pushTokens: defineTable({
+    email: v.string(),
+    token: v.string(),
+    platform: v.string(), // 'android' | 'ios' | 'web'
+    updatedAt: v.string(),
+  })
+    .index("by_token", ["token"])
+    .index("by_email", ["email"]),
+  notifications: defineTable({
+    email: v.string(),
+    title: v.string(),
+    body: v.string(),
+    type: v.string(), // 'consultation' | 'inquiry' | 'promo' | 'system'
+    isRead: v.boolean(),
+    createdAt: v.string(),
+  }).index("by_email", ["email"]),
 });

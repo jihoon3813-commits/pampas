@@ -233,6 +233,150 @@ http.route({
   }),
 });
 
+// 4. Account Deletion (Google Play Policy Requirement)
+http.route({
+  path: "/deleteAccount",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const result = await ctx.runMutation(api.users.deleteAccount, {
+        email: data.email || "",
+        password: data.password || "",
+      });
+      return new Response(JSON.stringify(result), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(JSON.stringify({ success: false, message: e.message || "회원탈퇴 처리 중 오류가 발생했습니다." }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }),
+});
+
+// 5. My Membership Records (Consultations & Inquiries)
+http.route({
+  path: "/getMyRecords",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const userPhone = data.phone || "";
+      const userName = data.name || undefined;
+      const [consultations, inquiries] = await Promise.all([
+        ctx.runQuery(api.consultations.listByPhone, { userPhone, userName }),
+        ctx.runQuery(api.inquiries.listByPhone, { userPhone, userName }),
+      ]);
+      return new Response(JSON.stringify({ success: true, consultations, inquiries }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(JSON.stringify({ success: false, message: e.message || "내역 조회 실패", consultations: [], inquiries: [] }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }),
+});
+
+// 6. Push Tokens & Notifications
+http.route({
+  path: "/registerPushToken",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const result = await ctx.runMutation(api.notifications.registerPushToken, {
+        email: data.email || "guest",
+        token: data.token,
+        platform: data.platform || "android",
+      });
+      return new Response(JSON.stringify(result), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(JSON.stringify({ success: false, message: e.message || "토큰 등록 실패" }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }),
+});
+
+http.route({
+  path: "/getNotifications",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const notifications = await ctx.runQuery(api.notifications.listByEmail, {
+        email: data.email || "",
+      });
+      return new Response(JSON.stringify({ success: true, notifications }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(JSON.stringify({ success: false, notifications: [] }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }),
+});
+
+http.route({
+  path: "/createNotification",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const result = await ctx.runMutation(api.notifications.create, {
+        email: data.email || "",
+        title: data.title || "HDONE 알림",
+        body: data.body || "",
+        type: data.type || "system",
+      });
+      return new Response(JSON.stringify(result), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(JSON.stringify({ success: false, message: e.message || "알림 생성 실패" }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }),
+});
+
+http.route({
+  path: "/markAllNotificationsRead",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const result = await ctx.runMutation(api.notifications.markAllAsRead, {
+        email: data.email || "",
+      });
+      return new Response(JSON.stringify(result), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(JSON.stringify({ success: false }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }),
+});
+
 // CORS Preflight Options
 http.route({ path: "/submitConsultation", method: "OPTIONS", handler: handleOptions });
 http.route({ path: "/getConsultations", method: "OPTIONS", handler: handleOptions });
@@ -252,5 +396,12 @@ http.route({ path: "/login", method: "OPTIONS", handler: handleOptions });
 http.route({ path: "/login/", method: "OPTIONS", handler: handleOptions });
 http.route({ path: "/getMe", method: "OPTIONS", handler: handleOptions });
 http.route({ path: "/getMe/", method: "OPTIONS", handler: handleOptions });
+
+http.route({ path: "/deleteAccount", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/getMyRecords", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/registerPushToken", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/getNotifications", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/createNotification", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/markAllNotificationsRead", method: "OPTIONS", handler: handleOptions });
 
 export default http;

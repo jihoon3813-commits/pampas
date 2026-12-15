@@ -29,6 +29,27 @@ export const list = query({
   },
 });
 
+export const listByPhone = query({
+  args: {
+    userPhone: v.string(),
+    userName: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const normalizedPhone = args.userPhone.replace(/[^0-9]/g, "");
+    const all = await ctx.db.query("consultations").order("desc").collect();
+    return all.filter((item) => {
+      const itemPhone = (item.userPhone || "").replace(/[^0-9]/g, "");
+      if (normalizedPhone && itemPhone && itemPhone === normalizedPhone) {
+        return true;
+      }
+      if (args.userName && item.userName === args.userName && !normalizedPhone) {
+        return true;
+      }
+      return false;
+    });
+  },
+});
+
 export const updateStatus = mutation({
   args: {
     id: v.id("consultations"),
