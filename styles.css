@@ -2498,17 +2498,34 @@ h1, h2, h3, h4 {
 
 .alt-panels-container {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(12, 1fr);
   gap: 24px;
   width: 100%;
   background-color: transparent;
   box-shadow: none;
 }
 
+.alt-panels-container > .alt-panel:nth-child(-n+3) {
+  grid-column: span 4;
+}
+
+.alt-panels-container > .alt-panel:nth-child(n+4) {
+  grid-column: span 3;
+}
+
 @media (max-width: 991px) {
   .alt-panels-container {
     grid-template-columns: repeat(2, 1fr);
     gap: 20px;
+  }
+
+  .alt-panels-container > .alt-panel:nth-child(-n+3),
+  .alt-panels-container > .alt-panel:nth-child(n+4) {
+    grid-column: auto;
+  }
+
+  .alt-panels-container > .alt-panel:first-child {
+    grid-column: 1 / -1;
   }
 }
 
@@ -2518,6 +2535,10 @@ h1, h2, h3, h4 {
     gap: 16px;
     background-color: transparent;
     box-shadow: none;
+  }
+
+  .alt-panels-container > .alt-panel:first-child {
+    grid-column: auto;
   }
 }
 

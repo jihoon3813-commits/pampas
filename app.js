@@ -1329,6 +1329,11 @@ document.addEventListener('DOMContentLoaded', () => {
           e.preventDefault();
           e.stopPropagation();
           openAuthModal('register', '회원가입 후 HDONE의 모든 프리미엄 라이프 혜택을 이용해 보세요.');
+          return;
+        }
+        const panelHref = panel.getAttribute('data-href');
+        if (panelHref && !e.target.closest('a')) {
+          window.open(panelHref, '_blank', 'noopener,noreferrer');
         }
       });
     });
