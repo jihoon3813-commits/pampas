@@ -4028,27 +4028,8 @@ body.is-native-app .site-header {
   display: none;
 }
 
-@media (max-width: 768px) {
-  body {
-    padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .mobile-bottom-dock {
-    display: flex;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 9500;
-    background: rgba(0, 15, 38, 0.96);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-top: 1px solid rgba(212, 175, 55, 0.28);
-    padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px));
-    align-items: flex-end;
-    justify-content: space-around;
-    box-shadow: 0 -6px 24px rgba(0, 10, 26, 0.35);
-  }
+body.is-native-app {
+  padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 body.is-native-app .mobile-bottom-dock {
@@ -4737,10 +4718,11 @@ body.is-native-app .dock-item {
     font-size: 14px !important;
   }
 
-  /* Keep floating action buttons cleanly above the bottom dock */
-  .floating-actions {
-    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
-  }
+}
+
+/* Keep floating action buttons cleanly above the bottom dock in native app mode */
+body.is-native-app .floating-actions {
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
 /* Fix guest credential contrast inside light auth modal */
