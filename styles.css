@@ -4725,14 +4725,6 @@ body.is-native-app .floating-actions {
   bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
-/* Fix guest credential contrast inside light auth modal */
-#authModal .guest-account-guide strong {
-  color: #000F26 !important;
-}
-#authModal .guest-account-guide div {
-  color: #475569 !important;
-}
-
 
 
 

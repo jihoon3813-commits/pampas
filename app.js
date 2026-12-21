@@ -645,20 +645,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Quick Fill Guest Login Button
-  const quickGuestFillBtn = document.getElementById('quickGuestFillBtn');
-  if (quickGuestFillBtn) {
-    quickGuestFillBtn.addEventListener('click', () => {
-      const emailInput = document.getElementById('loginEmail');
-      const passwordInput = document.getElementById('loginPassword');
-      if (emailInput && passwordInput) {
-        emailInput.value = 'guest';
-        passwordInput.value = '1111';
-        passwordInput.focus();
-      }
-    });
-  }
-
   // Handle Login Form Submit
   const loginForm = document.getElementById('loginForm');
   if (loginForm) {
