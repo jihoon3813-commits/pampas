@@ -1317,11 +1317,25 @@ document.addEventListener('DOMContentLoaded', () => {
           openAuthModal('register', '회원가입 후 HDONE의 모든 프리미엄 라이프 혜택을 이용해 보세요.');
           return;
         }
+        if (panel.getAttribute('data-catalog-open') === 'true') {
+          e.preventDefault();
+          openCatalogModal(1);
+          return;
+        }
         const panelHref = panel.getAttribute('data-href');
         if (panelHref && !e.target.closest('a')) {
           window.open(panelHref, '_blank', 'noopener,noreferrer');
         }
       });
+
+      if (panel.getAttribute('data-catalog-open') === 'true') {
+        panel.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            panel.click();
+          }
+        });
+      }
     });
   }
 
@@ -1669,6 +1683,420 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ==========================================
+  // Catalog PDF WebView Modal Controller
+  // ==========================================
+  const CATALOG_PAGES = [
+    { num: 1, title: '앞표지 · HDONE HOTEL & RESORT' },
+    { num: 2, title: 'HDONE × OBLADI 마스터플랜' },
+    { num: 3, title: '커뮤니티 & 프라이빗 하우징' },
+    { num: 4, title: '오블라디 풀빌라' },
+    { num: 5, title: '화보 (p.08~09)' },
+    { num: 6, title: '프리미엄 약알칼리수 pH 7.4' },
+    { num: 7, title: '미네랄 & 워터 연구' },
+    { num: 8, title: '속초 팜파스 리조트' },
+    { num: 9, title: '제주 팜파스 호텔' },
+    { num: 10, title: '제주 팜파스 펜션' },
+    { num: 11, title: 'HDONE × GACHIGA 전국 제휴 리조트·호텔' },
+    { num: 12, title: '제주 제휴 호텔 & 멤버십 복지 서비스' },
+    { num: 13, title: '뒷표지 · 회원 이용안내' }
+  ];
+  const CATALOG_TOTAL = CATALOG_PAGES.length;
+  const CATALOG_MIN_ZOOM = 1;
+  const CATALOG_MAX_ZOOM = 3.5;
+
+  const catalogModal = document.getElementById('catalogViewerModal');
+  const catalogShell = document.getElementById('catalogShell');
+  const catalogBackdrop = document.getElementById('catalogBackdrop');
+  const closeCatalogModalBtn = document.getElementById('closeCatalogModalBtn');
+  const catalogPrevBtn = document.getElementById('catalogPrevBtn');
+  const catalogNextBtn = document.getElementById('catalogNextBtn');
+  const catalogFloatPrevBtn = document.getElementById('catalogFloatPrevBtn');
+  const catalogFloatNextBtn = document.getElementById('catalogFloatNextBtn');
+  const catalogPageInput = document.getElementById('catalogPageInput');
+  const catalogSectionLabel = document.getElementById('catalogSectionLabel');
+  const catalogZoomOutBtn = document.getElementById('catalogZoomOutBtn');
+  const catalogZoomInBtn = document.getElementById('catalogZoomInBtn');
+  const catalogZoomResetBtn = document.getElementById('catalogZoomResetBtn');
+  const catalogThumbToggleBtn = document.getElementById('catalogThumbToggleBtn');
+  const catalogThumbsBar = document.getElementById('catalogThumbsBar');
+  const catalogThumbsTrack = document.getElementById('catalogThumbsTrack');
+  const catalogFullscreenBtn = document.getElementById('catalogFullscreenBtn');
+  const catalogViewport = document.getElementById('catalogViewport');
+  const catalogPageImage = document.getElementById('catalogPageImage');
+  const catalogLoader = document.getElementById('catalogLoader');
+  const catalogHintToast = document.getElementById('catalogHintToast');
+
+  let catalogCurrentPage = 1;
+  let catalogZoom = 1;
+  let catalogPanX = 0;
+  let catalogPanY = 0;
+  let catalogThumbsBuilt = false;
+  let catalogHintShown = false;
+  let catalogHintTimer = null;
+  let catalogLoadSeq = 0;
+
+  const catalogPad = (n) => String(n).padStart(2, '0');
+  const catalogPageSrc = (n) => `./catalog/pages/page-${catalogPad(n)}.webp`;
+  const catalogThumbSrc = (n) => `./catalog/pages/thumb-${catalogPad(n)}.webp`;
+
+  const preloadCatalogPage = (n) => {
+    if (n < 1 || n > CATALOG_TOTAL) return;
+    const img = new Image();
+    img.src = catalogPageSrc(n);
+  };
+
+  const clampCatalogPan = () => {
+    if (!catalogViewport || !catalogPageImage || catalogZoom <= 1.001) {
+      catalogPanX = 0;
+      catalogPanY = 0;
+      return;
+    }
+    const vpRect = catalogViewport.getBoundingClientRect();
+    const baseW = catalogPageImage.offsetWidth || vpRect.width;
+    const baseH = catalogPageImage.offsetHeight || vpRect.height;
+    const maxX = Math.max(0, (baseW * catalogZoom - vpRect.width) / 2);
+    const maxY = Math.max(0, (baseH * catalogZoom - vpRect.height) / 2);
+    catalogPanX = Math.max(-maxX, Math.min(maxX, catalogPanX));
+    catalogPanY = Math.max(-maxY, Math.min(maxY, catalogPanY));
+  };
+
+  const applyCatalogTransform = () => {
+    if (!catalogPageImage || !catalogViewport) return;
+    clampCatalogPan();
+    catalogPageImage.style.transform = `translate3d(${catalogPanX}px, ${catalogPanY}px, 0) scale(${catalogZoom})`;
+    catalogViewport.classList.toggle('is-zoomed', catalogZoom > 1.01);
+    if (catalogZoomResetBtn) {
+      catalogZoomResetBtn.textContent = `${Math.round(catalogZoom * 100)}%`;
+    }
+    if (catalogZoomOutBtn) catalogZoomOutBtn.disabled = catalogZoom <= CATALOG_MIN_ZOOM + 0.01;
+    if (catalogZoomInBtn) catalogZoomInBtn.disabled = catalogZoom >= CATALOG_MAX_ZOOM - 0.01;
+  };
+
+  const setCatalogZoom = (nextZoom, focusClientX = null, focusClientY = null) => {
+    const prevZoom = catalogZoom;
+    const clamped = Math.max(CATALOG_MIN_ZOOM, Math.min(CATALOG_MAX_ZOOM, nextZoom));
+    if (clamped <= 1.01) {
+      catalogZoom = 1;
+      catalogPanX = 0;
+      catalogPanY = 0;
+      applyCatalogTransform();
+      return;
+    }
+    if (focusClientX !== null && focusClientY !== null && catalogViewport) {
+      const rect = catalogViewport.getBoundingClientRect();
+      const offsetX = focusClientX - (rect.left + rect.width / 2);
+      const offsetY = focusClientY - (rect.top + rect.height / 2);
+      const ratio = clamped / prevZoom;
+      catalogPanX = offsetX - (offsetX - catalogPanX) * ratio;
+      catalogPanY = offsetY - (offsetY - catalogPanY) * ratio;
+    }
+    catalogZoom = clamped;
+    applyCatalogTransform();
+  };
+
+  const buildCatalogThumbs = () => {
+    if (catalogThumbsBuilt || !catalogThumbsTrack) return;
+    const frag = document.createDocumentFragment();
+    CATALOG_PAGES.forEach((p) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'catalog-thumb-item';
+      btn.setAttribute('data-page', String(p.num));
+      btn.setAttribute('title', `${p.num}. ${p.title}`);
+      btn.innerHTML = `<img src="${catalogThumbSrc(p.num)}" alt="${p.num}페이지 미리보기" loading="lazy"><span class="catalog-thumb-num">${p.num}</span>`;
+      btn.addEventListener('click', () => goToCatalogPage(p.num));
+      frag.appendChild(btn);
+    });
+    catalogThumbsTrack.appendChild(frag);
+    catalogThumbsBuilt = true;
+  };
+
+  const goToCatalogPage = (pageNum) => {
+    const target = Math.max(1, Math.min(CATALOG_TOTAL, parseInt(pageNum, 10) || 1));
+    catalogCurrentPage = target;
+    const meta = CATALOG_PAGES[target - 1];
+
+    // Reset zoom when changing pages
+    catalogZoom = 1;
+    catalogPanX = 0;
+    catalogPanY = 0;
+    applyCatalogTransform();
+
+    if (catalogPageInput) catalogPageInput.value = String(target);
+    if (catalogSectionLabel && meta) catalogSectionLabel.textContent = meta.title;
+
+    const atStart = target <= 1;
+    const atEnd = target >= CATALOG_TOTAL;
+    if (catalogPrevBtn) catalogPrevBtn.disabled = atStart;
+    if (catalogFloatPrevBtn) catalogFloatPrevBtn.disabled = atStart;
+    if (catalogNextBtn) catalogNextBtn.disabled = atEnd;
+    if (catalogFloatNextBtn) catalogFloatNextBtn.disabled = atEnd;
+
+    if (catalogThumbsTrack) {
+      const thumbs = catalogThumbsTrack.querySelectorAll('.catalog-thumb-item');
+      thumbs.forEach((el) => {
+        const isActive = parseInt(el.getAttribute('data-page'), 10) === target;
+        el.classList.toggle('active', isActive);
+        if (isActive) {
+          el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
+    }
+
+    if (catalogPageImage) {
+      const seq = ++catalogLoadSeq;
+      const src = catalogPageSrc(target);
+      catalogPageImage.alt = `HDONE 카탈로그 ${target}페이지 - ${meta ? meta.title : ''}`;
+      if (catalogLoader) catalogLoader.classList.add('visible');
+      catalogPageImage.classList.add('is-loading');
+
+      const loaderImg = new Image();
+      loaderImg.onload = () => {
+        if (seq !== catalogLoadSeq) return;
+        catalogPageImage.src = src;
+        catalogPageImage.classList.remove('is-loading');
+        if (catalogLoader) catalogLoader.classList.remove('visible');
+      };
+      loaderImg.onerror = () => {
+        if (seq !== catalogLoadSeq) return;
+        catalogPageImage.classList.remove('is-loading');
+        if (catalogLoader) catalogLoader.classList.remove('visible');
+      };
+      loaderImg.src = src;
+    }
+
+    preloadCatalogPage(target + 1);
+    preloadCatalogPage(target - 1);
+  };
+
+  const openCatalogModal = (startPage = 1) => {
+    if (!catalogModal) return;
+    buildCatalogThumbs();
+    catalogModal.classList.add('active');
+    registerOverlayOpen('catalogViewerModal');
+    goToCatalogPage(startPage);
+
+    if (!catalogHintShown && catalogHintToast) {
+      catalogHintShown = true;
+      catalogHintToast.classList.add('visible');
+      clearTimeout(catalogHintTimer);
+      catalogHintTimer = setTimeout(() => {
+        catalogHintToast.classList.remove('visible');
+      }, 3200);
+    }
+  };
+
+  const closeCatalogModal = () => {
+    if (document.fullscreenElement === catalogShell && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    if (catalogModal) closeOverlayById('catalogViewerModal');
+  };
+
+  if (closeCatalogModalBtn) closeCatalogModalBtn.addEventListener('click', closeCatalogModal);
+  if (catalogBackdrop) catalogBackdrop.addEventListener('click', closeCatalogModal);
+  if (catalogPrevBtn) catalogPrevBtn.addEventListener('click', () => goToCatalogPage(catalogCurrentPage - 1));
+  if (catalogFloatPrevBtn) catalogFloatPrevBtn.addEventListener('click', () => goToCatalogPage(catalogCurrentPage - 1));
+  if (catalogNextBtn) catalogNextBtn.addEventListener('click', () => goToCatalogPage(catalogCurrentPage + 1));
+  if (catalogFloatNextBtn) catalogFloatNextBtn.addEventListener('click', () => goToCatalogPage(catalogCurrentPage + 1));
+
+  if (catalogPageInput) {
+    const commitPageInput = () => {
+      const val = parseInt(catalogPageInput.value, 10);
+      if (isNaN(val)) {
+        catalogPageInput.value = String(catalogCurrentPage);
+      } else {
+        goToCatalogPage(val);
+      }
+    };
+    catalogPageInput.addEventListener('change', commitPageInput);
+    catalogPageInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitPageInput();
+        catalogPageInput.blur();
+      }
+    });
+  }
+
+  if (catalogZoomInBtn) catalogZoomInBtn.addEventListener('click', () => setCatalogZoom(catalogZoom + 0.35));
+  if (catalogZoomOutBtn) catalogZoomOutBtn.addEventListener('click', () => setCatalogZoom(catalogZoom - 0.35));
+  if (catalogZoomResetBtn) catalogZoomResetBtn.addEventListener('click', () => setCatalogZoom(1));
+
+  if (catalogThumbToggleBtn && catalogThumbsBar) {
+    catalogThumbToggleBtn.addEventListener('click', () => {
+      const isCollapsed = catalogThumbsBar.classList.toggle('collapsed');
+      catalogThumbToggleBtn.classList.toggle('active', !isCollapsed);
+      setTimeout(applyCatalogTransform, 50);
+    });
+  }
+
+  if (catalogFullscreenBtn && catalogShell) {
+    catalogFullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenEnabled) return;
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      } else {
+        catalogShell.requestFullscreen().catch(() => {});
+      }
+    });
+  }
+
+  // Keyboard shortcuts when catalog viewer is open
+  document.addEventListener('keydown', (e) => {
+    if (!catalogModal || !catalogModal.classList.contains('active')) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea') return;
+
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      e.preventDefault();
+      goToCatalogPage(catalogCurrentPage - 1);
+    } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+      e.preventDefault();
+      goToCatalogPage(catalogCurrentPage + 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      goToCatalogPage(1);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      goToCatalogPage(CATALOG_TOTAL);
+    } else if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      setCatalogZoom(catalogZoom + 0.35);
+    } else if (e.key === '-') {
+      e.preventDefault();
+      setCatalogZoom(catalogZoom - 0.35);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      setCatalogZoom(1);
+    }
+  });
+
+  // Wheel zoom, drag-to-pan, double-click zoom, pinch-to-zoom & swipe navigation
+  if (catalogViewport) {
+    catalogViewport.addEventListener('wheel', (e) => {
+      if (!catalogModal || !catalogModal.classList.contains('active')) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.2 : -0.2;
+      setCatalogZoom(catalogZoom + delta, e.clientX, e.clientY);
+    }, { passive: false });
+
+    catalogViewport.addEventListener('dblclick', (e) => {
+      if (catalogZoom > 1.05) {
+        setCatalogZoom(1);
+      } else {
+        setCatalogZoom(2.1, e.clientX, e.clientY);
+      }
+    });
+
+    // Mouse drag to pan
+    let isMouseDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let panStartX = 0;
+    let panStartY = 0;
+
+    catalogViewport.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || catalogZoom <= 1.01) return;
+      isMouseDragging = true;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      panStartX = catalogPanX;
+      panStartY = catalogPanY;
+      catalogViewport.classList.add('is-dragging');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isMouseDragging) return;
+      catalogPanX = panStartX + (e.clientX - dragStartX);
+      catalogPanY = panStartY + (e.clientY - dragStartY);
+      applyCatalogTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!isMouseDragging) return;
+      isMouseDragging = false;
+      catalogViewport.classList.remove('is-dragging');
+    });
+
+    // Touch pinch-to-zoom, pan, swipe, and double-tap
+    let touchMode = null; // 'swipe' | 'pan' | 'pinch'
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchPanStartX = 0;
+    let touchPanStartY = 0;
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1;
+    let lastTapTime = 0;
+
+    const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    catalogViewport.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        touchMode = 'pinch';
+        pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+        pinchStartZoom = catalogZoom;
+        catalogViewport.classList.add('is-pinching');
+      } else if (e.touches.length === 1) {
+        const t = e.touches[0];
+        const now = Date.now();
+        if (now - lastTapTime < 280) {
+          lastTapTime = 0;
+          if (catalogZoom > 1.05) setCatalogZoom(1);
+          else setCatalogZoom(2.1, t.clientX, t.clientY);
+          touchMode = null;
+          return;
+        }
+        lastTapTime = now;
+        touchStartX = t.clientX;
+        touchStartY = t.clientY;
+        touchPanStartX = catalogPanX;
+        touchPanStartY = catalogPanY;
+        touchMode = catalogZoom > 1.01 ? 'pan' : 'swipe';
+        if (touchMode === 'pan') catalogViewport.classList.add('is-dragging');
+      }
+    }, { passive: true });
+
+    catalogViewport.addEventListener('touchmove', (e) => {
+      if (touchMode === 'pinch' && e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        const dist = getTouchDist(e.touches[0], e.touches[1]);
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        setCatalogZoom(pinchStartZoom * (dist / pinchStartDist), midX, midY);
+      } else if (touchMode === 'pan' && e.touches.length === 1) {
+        e.preventDefault();
+        const t = e.touches[0];
+        catalogPanX = touchPanStartX + (t.clientX - touchStartX);
+        catalogPanY = touchPanStartY + (t.clientY - touchStartY);
+        applyCatalogTransform();
+      }
+    }, { passive: false });
+
+    catalogViewport.addEventListener('touchend', (e) => {
+      if (touchMode === 'swipe' && e.changedTouches.length === 1) {
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStartX;
+        const dy = t.clientY - touchStartY;
+        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0) goToCatalogPage(catalogCurrentPage + 1);
+          else goToCatalogPage(catalogCurrentPage - 1);
+        }
+      }
+      if (e.touches.length === 0) {
+        touchMode = null;
+        catalogViewport.classList.remove('is-dragging', 'is-pinching');
+      }
+    }, { passive: true });
+  }
+
+  window.addEventListener('resize', () => {
+    if (catalogModal && catalogModal.classList.contains('active')) {
+      applyCatalogTransform();
+    }
+  });
+
   initPromoModal();
 
   window.addEventListener('load', () => {
@@ -1709,7 +2137,8 @@ document.addEventListener('DOMContentLoaded', () => {
     openServiceDetailModal: () => {
       const btn = document.getElementById('openServiceDetailModal');
       if (btn) btn.click();
-    }
+    },
+    openCatalogModal: (page = 1) => openCatalogModal(page)
   };
   window.dispatchEvent(new CustomEvent('hdone:app-ready'));
 
