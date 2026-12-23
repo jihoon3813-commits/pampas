@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>HDONE 호텔&amp;리조트 E-카탈로그</title>
+  <link rel="icon" type="image/png" href="./assets/favicon-Dc7SZKku.png">
+  <script type="module" crossorigin src="./assets/catalog-B8gMfqIn.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <link rel="stylesheet" crossorigin href="./assets/catalog-BoRc7W42.css">
+</head>
+<body>
+  <div class="catalog-shell" id="catalogShell">
+    <!-- Top Toolbar -->
+    <header class="catalog-toolbar">
+      <div class="catalog-toolbar-left">
+        <div class="catalog-title-group">
+          <span class="catalog-badge">E-CATALOG</span>
+          <h1 id="catalogTitle" class="catalog-title">HDONE 호텔&amp;리조트 카탈로그</h1>
+        </div>
+        <span class="catalog-section-label" id="catalogSectionLabel">앞표지</span>
+      </div>
+
+      <div class="catalog-toolbar-center">
+        <button type="button" class="catalog-icon-btn" id="catalogPrevBtn" aria-label="이전 페이지" title="이전 페이지 (←)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="catalog-page-indicator">
+          <input type="number" id="catalogPageInput" class="catalog-page-input" min="1" max="13" value="1" aria-label="현재 페이지">
+          <span class="catalog-page-total">/ 13</span>
+        </div>
+        <button type="button" class="catalog-icon-btn" id="catalogNextBtn" aria-label="다음 페이지" title="다음 페이지 (→)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+
+        <span class="catalog-divider" aria-hidden="true"></span>
+
+        <button type="button" class="catalog-icon-btn" id="catalogZoomOutBtn" aria-label="축소" title="축소 (-)">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+        </button>
+        <button type="button" class="catalog-zoom-btn" id="catalogZoomResetBtn" title="화면 맞춤 (0)">100%</button>
+        <button type="button" class="catalog-icon-btn" id="catalogZoomInBtn" aria-label="확대" title="확대 (+)">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg>
+        </button>
+      </div>
+
+      <div class="catalog-toolbar-right">
+        <button type="button" class="catalog-icon-btn catalog-thumb-toggle active" id="catalogThumbToggleBtn" aria-label="미리보기 썸네일 토글" title="페이지 미리보기">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        </button>
+        <a href="http://obladi.co.kr/" target="_blank" rel="noopener noreferrer" class="catalog-link-btn" title="오블라디 홈페이지 열기">
+          <span>오블라디</span>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+        </a>
+        <a href="./catalog/hdone-catalog.pdf" target="_blank" rel="noopener noreferrer" class="catalog-icon-btn catalog-open-pdf-btn" aria-label="새 창에서 원본 PDF 열기" title="원본 PDF 열기">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><polyline points="9 15 12 12 15 15"></polyline></svg>
+        </a>
+        <a href="./catalog/hdone-catalog.pdf" download="HDONE-카달로그(스프레드).pdf" class="catalog-download-btn" id="catalogDownloadBtn" title="원본 PDF 다운로드 (23.1 MB)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <span>원본 다운로드</span>
+        </a>
+        <button type="button" class="catalog-icon-btn" id="catalogFullscreenBtn" aria-label="전체 화면" title="전체 화면">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+        </button>
+        <button type="button" class="catalog-close-btn" id="closeCatalogBtn" aria-label="창 닫기" title="창 닫기">&times;</button>
+      </div>
+    </header>
+
+    <!-- Main Viewer Stage -->
+    <main class="catalog-stage" id="catalogStage">
+      <button type="button" class="catalog-nav-float prev" id="catalogFloatPrevBtn" aria-label="이전 페이지">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+
+      <div class="catalog-viewport" id="catalogViewport">
+        <div class="catalog-loader" id="catalogLoader" aria-hidden="true">
+          <div class="catalog-spinner"></div>
+        </div>
+        <img id="catalogPageImage" class="catalog-page-img" alt="HDONE 카탈로그 1페이지" draggable="false">
+      </div>
+
+      <button type="button" class="catalog-nav-float next" id="catalogFloatNextBtn" aria-label="다음 페이지">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+
+      <div class="catalog-hint-toast" id="catalogHintToast">좌우 스와이프로 페이지 이동 · 두 번 탭하여 확대</div>
+    </main>
+
+    <!-- Bottom Thumbnail Strip -->
+    <footer class="catalog-thumbs-bar" id="catalogThumbsBar" aria-label="카탈로그 페이지 미리보기">
+      <div class="catalog-thumbs-track" id="catalogThumbsTrack"></div>
+    </footer>
+  </div>
+
+</body>
+</html>
