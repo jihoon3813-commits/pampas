@@ -837,8 +837,8 @@ document.addEventListener('DOMContentLoaded', () => {
   navLinks.forEach(link => {
     link.addEventListener('click', (e) => {
       const href = link.getAttribute('href');
-      // Benefits and Announcement sections are publicly viewable
-      if (href === '#benefits' || href === '#announcement' || href === '#hero') {
+      // Benefits section is publicly viewable
+      if (href === '#benefits' || href === '#hero') {
         e.preventDefault();
         closeOverlayById('navMenu');
         navigateToSection(href);
@@ -863,7 +863,7 @@ document.addEventListener('DOMContentLoaded', () => {
     anchor.addEventListener('click', (e) => {
       const href = anchor.getAttribute('href');
       if (!href || href === '#') return;
-      if (anchor.closest('#hero .hero-actions') && href !== '#benefits' && href !== '#announcement' && !isLoggedIn()) {
+      if (anchor.closest('#hero .hero-actions') && href !== '#benefits' && !isLoggedIn()) {
         return;
       }
       e.preventDefault();
@@ -1159,7 +1159,7 @@ document.addEventListener('DOMContentLoaded', () => {
   heroActionBtns.forEach(btn => {
     btn.addEventListener('click', (e) => {
       const href = btn.getAttribute('href');
-      if (href === '#benefits' || href === '#announcement') {
+      if (href === '#benefits') {
         return; // Allow viewing public sections
       }
       if (!isLoggedIn()) {
