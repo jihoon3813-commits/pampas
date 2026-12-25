@@ -689,7 +689,7 @@ const initAdmin = () => {
           ${escapeHtml(req.message)}
         </td>
         <td>
-          <select class="inquiry-status-select" data-id="${req.id}" style="background-color: ${colors.bg}; color: ${colors.fg}; border: 1px solid ${colors.border}; padding: 6px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; outline: none; font-family: inherit; width: 110px;">
+          <select class="inquiry-status-select" data-id="${req.id}" style="background-color: ${colors.bg}; color: ${colors.fg}; border: 1px solid ${colors.border};">
             <option value="대기중" ${currentStatus === '대기중' ? 'selected' : ''}>대기중</option>
             <option value="처리중" ${currentStatus === '처리중' ? 'selected' : ''}>처리중</option>
             <option value="답변완료" ${currentStatus === '답변완료' ? 'selected' : ''}>답변완료</option>
@@ -698,7 +698,7 @@ const initAdmin = () => {
         </td>
         <td>
           <div class="action-btn-group">
-            <button class="btn-icon-delete-inquiry" data-id="${req.id}" title="내역 삭제" style="background: none; border: none; color: #EF4444; cursor: pointer; padding: 6px; display: inline-flex; align-items: center; justify-content: center; transition: background-color 0.2s;">
+            <button class="btn-icon-delete-inquiry" data-id="${req.id}" title="내역 삭제">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
             </button>
           </div>
