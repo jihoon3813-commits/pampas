@@ -45,4 +45,22 @@ export default defineSchema({
     isRead: v.boolean(),
     createdAt: v.string(),
   }).index("by_email", ["email"]),
+  popups: defineTable({
+    title: v.string(),
+    imageUrl: v.string(),
+    storageId: v.optional(v.id("_storage")),
+    linkUrl: v.optional(v.string()),
+    linkTitle: v.optional(v.string()),
+    isActive: v.boolean(),
+    sortOrder: v.number(),
+    legacySlideNum: v.optional(v.number()),
+    createdAt: v.string(),
+    updatedAt: v.string(),
+  })
+    .index("by_isActive", ["isActive"])
+    .index("by_sortOrder", ["sortOrder"]),
+  appMeta: defineTable({
+    key: v.string(),
+    value: v.string(),
+  }).index("by_key", ["key"]),
 });

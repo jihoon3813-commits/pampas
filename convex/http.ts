@@ -404,4 +404,228 @@ http.route({ path: "/getNotifications", method: "OPTIONS", handler: handleOption
 http.route({ path: "/createNotification", method: "OPTIONS", handler: handleOptions });
 http.route({ path: "/markAllNotificationsRead", method: "OPTIONS", handler: handleOptions });
 
+// 7. Popups Management
+http.route({
+  path: "/getPopups",
+  method: "GET",
+  handler: httpAction(async (ctx) => {
+    try {
+      const seeded = await ctx.runQuery(api.popups.isSeeded, {});
+      if (!seeded) {
+        await ctx.runMutation(api.popups.seedDefaults, {});
+      }
+      const popups = await ctx.runQuery(api.popups.listActive, {});
+      return new Response(JSON.stringify({ success: true, popups }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(
+        JSON.stringify({ success: false, message: e.message || "팝업 조회 실패" }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+  }),
+});
+
+http.route({
+  path: "/getAllPopups",
+  method: "GET",
+  handler: httpAction(async (ctx) => {
+    try {
+      const seeded = await ctx.runQuery(api.popups.isSeeded, {});
+      if (!seeded) {
+        await ctx.runMutation(api.popups.seedDefaults, {});
+      }
+      const popups = await ctx.runQuery(api.popups.listAll, {});
+      return new Response(JSON.stringify({ success: true, popups }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(
+        JSON.stringify({ success: false, message: e.message || "팝업 목록 조회 실패" }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+  }),
+});
+
+http.route({
+  path: "/generatePopupUploadUrl",
+  method: "POST",
+  handler: httpAction(async (ctx) => {
+    try {
+      const uploadUrl = await ctx.runMutation(api.popups.generateUploadUrl, {});
+      return new Response(JSON.stringify({ success: true, uploadUrl }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(
+        JSON.stringify({ success: false, message: e.message || "업로드 URL 생성 실패" }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+  }),
+});
+
+http.route({
+  path: "/createPopup",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const popup = await ctx.runMutation(api.popups.create, {
+        title: data.title || "",
+        imageUrl: data.imageUrl || undefined,
+        storageId: data.storageId || undefined,
+        linkUrl: data.linkUrl || undefined,
+        linkTitle: data.linkTitle || undefined,
+        isActive: typeof data.isActive === "boolean" ? data.isActive : true,
+        sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : undefined,
+      });
+      return new Response(JSON.stringify({ success: true, popup }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(
+        JSON.stringify({ success: false, message: e.message || "팝업 등록 실패" }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+  }),
+});
+
+http.route({
+  path: "/updatePopup",
+  method: "PATCH",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const popup = await ctx.runMutation(api.popups.update, {
+        id: data.id,
+        title: data.title,
+        imageUrl: data.imageUrl,
+        storageId: data.storageId || undefined,
+        clearStorage: data.clearStorage === true,
+        linkUrl: data.linkUrl,
+        linkTitle: data.linkTitle,
+        isActive: typeof data.isActive === "boolean" ? data.isActive : undefined,
+        sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : undefined,
+      });
+      return new Response(JSON.stringify({ success: true, popup }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(
+        JSON.stringify({ success: false, message: e.message || "팝업 수정 실패" }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+  }),
+});
+
+http.route({
+  path: "/togglePopupActive",
+  method: "PATCH",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const result = await ctx.runMutation(api.popups.toggleActive, {
+        id: data.id,
+        isActive: Boolean(data.isActive),
+      });
+      return new Response(JSON.stringify(result), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(
+        JSON.stringify({ success: false, message: e.message || "팝업 상태 변경 실패" }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+  }),
+});
+
+http.route({
+  path: "/reorderPopups",
+  method: "PATCH",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const result = await ctx.runMutation(api.popups.reorder, {
+        orderedIds: data.orderedIds || [],
+      });
+      return new Response(JSON.stringify(result), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(
+        JSON.stringify({ success: false, message: e.message || "팝업 순서 변경 실패" }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+  }),
+});
+
+http.route({
+  path: "/deletePopup",
+  method: "DELETE",
+  handler: httpAction(async (ctx, request) => {
+    try {
+      const data = await request.json();
+      const result = await ctx.runMutation(api.popups.remove, {
+        id: data.id,
+      });
+      return new Response(JSON.stringify(result), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    } catch (e: any) {
+      return new Response(
+        JSON.stringify({ success: false, message: e.message || "팝업 삭제 실패" }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+  }),
+});
+
+http.route({ path: "/getPopups", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/getAllPopups", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/generatePopupUploadUrl", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/createPopup", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/updatePopup", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/togglePopupActive", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/reorderPopups", method: "OPTIONS", handler: handleOptions });
+http.route({ path: "/deletePopup", method: "OPTIONS", handler: handleOptions });
+
 export default http;

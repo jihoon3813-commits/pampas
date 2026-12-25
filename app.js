@@ -1414,13 +1414,30 @@ document.addEventListener('DOMContentLoaded', () => {
   const promoDotsContainer = document.getElementById('promoDots');
   const promoBadge = document.getElementById('promoBadge');
 
-  const allPromoSlideEls = document.querySelectorAll('.promo-slide');
+  let allPromoSlideEls = document.querySelectorAll('.promo-slide');
   let activeSlideIndices = []; // Indices of visible slides
   let currentPromoSlide = 0;
 
+  const isSafePromoUrl = (url, allowSpecial = false) => {
+    if (!url) return false;
+    const trimmed = String(url).trim();
+    const lower = trimmed.toLowerCase();
+    if (lower.startsWith('https://') || lower.startsWith('http://') || trimmed.startsWith('/')) {
+      return true;
+    }
+    if (allowSpecial && (lower.startsWith('sms:') || lower.startsWith('tel:') || lower.startsWith('mailto:') || trimmed.startsWith('#'))) {
+      return true;
+    }
+    return false;
+  };
+
+  const getSlideBlockKey = (slideEl, idx) => {
+    return (slideEl && slideEl.getAttribute('data-block-key')) || `dontShowPromo${idx + 1}Until`;
+  };
+
   // Check if a specific slide is blocked
-  const isSlideBlocked = (slideNum) => {
-    const expiry = localStorage.getItem(`dontShowPromo${slideNum}Until`);
+  const isSlideBlocked = (blockKey) => {
+    const expiry = localStorage.getItem(blockKey);
     if (expiry) {
       const now = new Date().getTime();
       return now < parseInt(expiry, 10);
@@ -1428,14 +1445,71 @@ document.addEventListener('DOMContentLoaded', () => {
     return false;
   };
 
+  const renderPromoSlides = (popups) => {
+    if (!promoCarousel || !Array.isArray(popups)) return;
+    promoCarousel.innerHTML = '';
+
+    popups.forEach((popup, idx) => {
+      if (!popup || !isSafePromoUrl(popup.imageUrl)) return;
+      const slide = document.createElement('div');
+      slide.className = 'promo-slide';
+      const blockKey = popup.legacySlideNum
+        ? `dontShowPromo${popup.legacySlideNum}Until`
+        : `dontShowPopup_${popup._id}_Until`;
+      slide.setAttribute('data-block-key', blockKey);
+
+      const safeImg = escapeHtml(popup.imageUrl);
+      const safeTitle = escapeHtml(popup.title || `프로모션 ${idx + 1}`);
+      const imgHtml = `<img src="${safeImg}" alt="${safeTitle}" class="promo-img">`;
+
+      if (popup.linkUrl && isSafePromoUrl(popup.linkUrl, true)) {
+        const isExternalHttp = /^https?:\/\//i.test(popup.linkUrl.trim());
+        const targetAttrs = isExternalHttp ? ' target="_blank" rel="noopener noreferrer"' : '';
+        const titleAttr = popup.linkTitle ? ` title="${escapeHtml(popup.linkTitle)}"` : '';
+        slide.innerHTML = `<a href="${escapeHtml(popup.linkUrl.trim())}" style="display: block; width: 100%; height: 100%;"${targetAttrs}${titleAttr}>${imgHtml}</a>`;
+      } else {
+        slide.innerHTML = imgHtml;
+      }
+
+      promoCarousel.appendChild(slide);
+    });
+
+    allPromoSlideEls = promoCarousel.querySelectorAll('.promo-slide');
+  };
+
+  const fetchActivePopups = async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const res = await fetch(`${CONVEX_SITE_URL}/getPopups`, {
+        method: 'GET',
+        signal: controller.signal,
+        headers: { 'Accept': 'application/json' },
+        credentials: 'omit'
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && Array.isArray(data.popups)) {
+        return data.popups;
+      }
+      return null;
+    } catch (err) {
+      console.warn('Promo popup fetch fallback:', err);
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   // Initial check
   const initPromoModal = () => {
     if (!promoModal || !promoCarousel) return;
 
+    allPromoSlideEls = promoCarousel.querySelectorAll('.promo-slide');
     activeSlideIndices = [];
     allPromoSlideEls.forEach((slide, idx) => {
-      const slideNum = idx + 1;
-      if (isSlideBlocked(slideNum)) {
+      const blockKey = getSlideBlockKey(slide, idx);
+      if (isSlideBlocked(blockKey)) {
         slide.classList.add('closed');
       } else {
         slide.classList.remove('closed');
@@ -1513,18 +1587,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (activeSlideIndices.length === 0) return;
 
     const origSlideIdx = activeSlideIndices[currentPromoSlide];
-    const slideNum = origSlideIdx + 1;
+    const elToClose = allPromoSlideEls[origSlideIdx];
+    const blockKey = getSlideBlockKey(elToClose, origSlideIdx);
 
     // Save 7-day setting if checked
     if (dontShow7DaysCheckbox && dontShow7DaysCheckbox.checked) {
       const expiryDate = new Date().getTime() + 7 * 24 * 60 * 60 * 1000;
-      localStorage.setItem(`dontShowPromo${slideNum}Until`, expiryDate.toString());
+      localStorage.setItem(blockKey, expiryDate.toString());
     }
 
     if (dontShow7DaysCheckbox) dontShow7DaysCheckbox.checked = false;
 
     // Close this slide element
-    const elToClose = allPromoSlideEls[origSlideIdx];
     if (elToClose) elToClose.classList.add('closed');
 
     // Remove from active list
@@ -1574,7 +1648,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let touchEndX = 0;
 
   const handleGesture = () => {
-    if (activeSlides.length <= 1) return;
+    if (activeSlideIndices.length <= 1) return;
     const swipeDistance = touchEndX - touchStartX;
     const minSwipeDistance = 50;
     
@@ -1678,11 +1752,21 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  initPromoModal();
+  const promoFetchPromise = fetchActivePopups();
 
   window.addEventListener('load', () => {
     setTimeout(scrollToMiddlePlan, 150);
-    setTimeout(showPromoModal, 800);
+    setTimeout(async () => {
+      const remotePopups = await Promise.race([
+        promoFetchPromise,
+        new Promise(resolve => setTimeout(() => resolve(undefined), 1200))
+      ]);
+      if (Array.isArray(remotePopups)) {
+        renderPromoSlides(remotePopups);
+      }
+      initPromoModal();
+      showPromoModal();
+    }, 800);
   });
 
   window.addEventListener('resize', scrollToMiddlePlan);
