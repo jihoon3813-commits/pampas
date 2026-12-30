@@ -1177,24 +1177,37 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!nextSrc) return;
       if (video.dataset.currentSrc !== nextSrc) {
         video.dataset.currentSrc = nextSrc;
-        video.classList.remove('is-ready');
+        video.preload = 'auto';
         video.src = nextSrc;
         video.muted = true;
-        if (!video.dataset.listenersBound) {
-          video.dataset.listenersBound = 'true';
-          video.addEventListener('canplay', () => video.classList.add('is-ready'));
-          video.addEventListener('playing', () => video.classList.add('is-ready'));
-          video.addEventListener('error', () => video.classList.remove('is-ready'));
-        }
         video.load();
+      } else if (video.preload !== 'auto') {
+        video.preload = 'auto';
       }
       if (shouldPlay) {
+        if (video.dataset.pauseTimer) {
+          clearTimeout(Number(video.dataset.pauseTimer));
+          delete video.dataset.pauseTimer;
+        }
         video.muted = true;
-        const p = video.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } else {
-        video.pause();
+        if (video.paused) {
+          const p = video.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        }
       }
+    };
+
+    const pauseSlideLater = (slide) => {
+      const video = slide.querySelector('.hero-bg-video');
+      if (!video) return;
+      if (video.dataset.pauseTimer) clearTimeout(Number(video.dataset.pauseTimer));
+      // Keep the leaving video running through the 0.9s crossfade
+      video.dataset.pauseTimer = String(setTimeout(() => {
+        if (!slide.classList.contains('is-active')) {
+          video.pause();
+        }
+        delete video.dataset.pauseTimer;
+      }, 950));
     };
 
     const restartDotProgress = (index) => {
@@ -1225,9 +1238,9 @@ document.addEventListener('DOMContentLoaded', () => {
           syncSlideVideoSource(slide, true);
         } else if (i === preloadIndex) {
           syncSlideVideoSource(slide, false);
+          pauseSlideLater(slide);
         } else {
-          const v = slide.querySelector('.hero-bg-video');
-          if (v) v.pause();
+          pauseSlideLater(slide);
         }
       });
 

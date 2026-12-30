@@ -444,19 +444,7 @@ h1, h2, h3, h4 {
   z-index: 1;
 }
 
-/* Instant static posters / reduced-motion fallbacks per slide */
-.hero-slide--1 {
-  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.45) 50%, rgba(0, 0, 0, 0.1) 100%), url('https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_1920/v1782996332/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_09_44_17_l9wtm1.png');
-}
-
-.hero-slide--2 {
-  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 50%, rgba(0, 0, 0, 0.08) 100%), url('./images/hero-slide2-desktop.jpg');
-}
-
-.hero-slide--3 {
-  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 50%, rgba(0, 0, 0, 0.08) 100%), url('./images/hero-slide3-desktop.jpg');
-}
-
+/* Dark base only while first video keyframe decodes (no static image flash) */
 .hero-bg-video {
   position: absolute;
   inset: 0;
@@ -466,17 +454,12 @@ h1, h2, h3, h4 {
   object-position: center 75%;
   z-index: 0;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.6s ease;
+  opacity: 1;
 }
 
 .hero-slide--2 .hero-bg-video,
 .hero-slide--3 .hero-bg-video {
   object-position: center center;
-}
-
-.hero-bg-video.is-ready {
-  opacity: 1;
 }
 
 .hero-bg-overlay {
@@ -640,18 +623,6 @@ h1, h2, h3, h4 {
     white-space: nowrap;
   }
 
-  .hero-slide--1 {
-    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.56) 100%), url('https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_800/v1783002881/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_11_34_21_c8y8db.png');
-  }
-
-  .hero-slide--2 {
-    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.56) 100%), url('./images/hero-slide2-mobile.jpg');
-  }
-
-  .hero-slide--3 {
-    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.56) 100%), url('./images/hero-slide3-mobile.jpg');
-  }
-
   .hero-bg-video {
     object-position: center bottom;
   }
@@ -673,6 +644,15 @@ h1, h2, h3, h4 {
   .hero-bg-video {
     display: none;
   }
+  .hero-slide--1 {
+    background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.45) 50%, rgba(0, 0, 0, 0.1) 100%), url('https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_1920/v1782996332/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_09_44_17_l9wtm1.png');
+  }
+  .hero-slide--2 {
+    background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 50%, rgba(0, 0, 0, 0.08) 100%), url('./images/hero-slide2-desktop.jpg');
+  }
+  .hero-slide--3 {
+    background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 50%, rgba(0, 0, 0, 0.08) 100%), url('./images/hero-slide3-desktop.jpg');
+  }
   .hero-slide,
   .hero-slide .hero-category,
   .hero-slide .hero-title,
@@ -686,6 +666,18 @@ h1, h2, h3, h4 {
   .hero-dot.is-active .hero-dot-fill {
     animation: none;
     transform: scaleX(1);
+  }
+}
+
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .hero-slide--1 {
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.56) 100%), url('https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_800/v1783002881/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_11_34_21_c8y8db.png');
+  }
+  .hero-slide--2 {
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.56) 100%), url('./images/hero-slide2-mobile.jpg');
+  }
+  .hero-slide--3 {
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.56) 100%), url('./images/hero-slide3-mobile.jpg');
   }
 }
 
