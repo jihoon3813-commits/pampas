@@ -1295,22 +1295,168 @@ document.addEventListener('DOMContentLoaded', () => {
       el.addEventListener('mouseleave', () => { isHovered = false; startAutoplay(); });
     });
 
-    // Touch swipe support on mobile
+    // Touch & pointer drag swipe support (real-time horizontal sliding on mobile + desktop drag)
+    let dragActive = false;
+    let dragLocked = null; // 'x' | 'y' | null
+    let dragLastX = 0;
+    let dragNeighborIdx = null;
+    let dragCleanupTimer = null;
+
+    const resetDragStyles = (slide) => {
+      if (!slide) return;
+      slide.classList.remove('is-dragging');
+      slide.style.transform = '';
+      slide.style.opacity = '';
+      slide.style.visibility = '';
+      slide.style.zIndex = '';
+      slide.style.transition = '';
+    };
+
+    const startDrag = (clientX, clientY, target) => {
+      if (slides.length <= 1) return;
+      if (target && target.closest('a, button, .hero-dots, .hero-arrow')) return;
+      if (dragCleanupTimer) {
+        clearTimeout(dragCleanupTimer);
+        dragCleanupTimer = null;
+        slides.forEach(resetDragStyles);
+      }
+      dragActive = true;
+      dragLocked = null;
+      touchStartX = clientX;
+      touchStartY = clientY;
+      dragLastX = clientX;
+      dragNeighborIdx = null;
+    };
+
+    const moveDrag = (clientX, clientY, event) => {
+      if (!dragActive) return;
+      const dx = clientX - touchStartX;
+      const dy = clientY - touchStartY;
+      dragLastX = clientX;
+
+      if (!dragLocked) {
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        dragLocked = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        if (dragLocked === 'x') {
+          stopAutoplay();
+          heroCarousel.classList.add('is-paused');
+        }
+      }
+
+      if (dragLocked !== 'x') return;
+      if (event && event.cancelable) event.preventDefault();
+
+      const width = heroCarousel.offsetWidth || window.innerWidth || 1;
+      const dir = dx < 0 ? 1 : -1;
+      const nextNeighborIdx = (activeIndex + dir + slides.length) % slides.length;
+
+      if (dragNeighborIdx !== null && dragNeighborIdx !== nextNeighborIdx) {
+        resetDragStyles(slides[dragNeighborIdx]);
+      }
+      dragNeighborIdx = nextNeighborIdx;
+
+      const curSlide = slides[activeIndex];
+      const nextSlide = slides[nextNeighborIdx];
+      syncSlideVideoSource(nextSlide, true);
+
+      curSlide.classList.add('is-dragging');
+      curSlide.style.visibility = 'visible';
+      curSlide.style.opacity = '1';
+      curSlide.style.zIndex = '2';
+      curSlide.style.transform = `translate3d(${dx}px, 0, 0)`;
+
+      nextSlide.classList.add('is-dragging');
+      nextSlide.style.visibility = 'visible';
+      nextSlide.style.opacity = '1';
+      nextSlide.style.zIndex = '3';
+      nextSlide.style.transform = `translate3d(${dx + dir * width}px, 0, 0)`;
+    };
+
+    const endDrag = (clientX) => {
+      if (!dragActive) return;
+      dragActive = false;
+
+      if (dragLocked !== 'x' || dragNeighborIdx === null) {
+        dragLocked = null;
+        dragNeighborIdx = null;
+        return;
+      }
+
+      const endX = typeof clientX === 'number' ? clientX : dragLastX;
+      const dx = endX - touchStartX;
+      const width = heroCarousel.offsetWidth || window.innerWidth || 1;
+      const threshold = Math.min(60, Math.max(32, width * 0.12));
+      const curSlide = slides[activeIndex];
+      const nextIdx = dragNeighborIdx;
+      const nextSlide = slides[nextIdx];
+      const dir = nextIdx === (activeIndex + 1) % slides.length ? 1 : -1;
+      const shouldCommit = Math.abs(dx) >= threshold;
+
+      curSlide.classList.remove('is-dragging');
+      nextSlide.classList.remove('is-dragging');
+      const slideEase = 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)';
+      curSlide.style.transition = slideEase;
+      nextSlide.style.transition = slideEase;
+
+      if (shouldCommit) {
+        curSlide.style.transform = `translate3d(${-dir * width}px, 0, 0)`;
+        nextSlide.style.transform = 'translate3d(0, 0, 0)';
+        activeIndex = nextIdx;
+        slides.forEach((s, i) => {
+          s.classList.toggle('is-active', i === activeIndex);
+          s.setAttribute('aria-hidden', i === activeIndex ? 'false' : 'true');
+        });
+        restartDotProgress(activeIndex);
+        const preloadIdx = (activeIndex + 1) % slides.length;
+        syncSlideVideoSource(slides[preloadIdx], false);
+        pauseSlideLater(curSlide);
+      } else {
+        curSlide.style.transform = 'translate3d(0, 0, 0)';
+        nextSlide.style.transform = `translate3d(${dir * width}px, 0, 0)`;
+      }
+
+      dragLocked = null;
+      dragNeighborIdx = null;
+      dragCleanupTimer = setTimeout(() => {
+        slides.forEach(resetDragStyles);
+        dragCleanupTimer = null;
+      }, 360);
+
+      startAutoplay();
+    };
+
     heroCarousel.addEventListener('touchstart', (e) => {
-      if (!e.touches || !e.touches.length) return;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
+      if (!e.touches || e.touches.length !== 1) return;
+      startDrag(e.touches[0].clientX, e.touches[0].clientY, e.target);
     }, { passive: true });
 
+    heroCarousel.addEventListener('touchmove', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      moveDrag(e.touches[0].clientX, e.touches[0].clientY, e);
+    }, { passive: false });
+
     heroCarousel.addEventListener('touchend', (e) => {
-      if (!e.changedTouches || !e.changedTouches.length) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        goToSlide(dx < 0 ? activeIndex + 1 : activeIndex - 1);
-        startAutoplay();
-      }
+      const endX = e.changedTouches && e.changedTouches.length ? e.changedTouches[0].clientX : undefined;
+      endDrag(endX);
     }, { passive: true });
+
+    heroCarousel.addEventListener('touchcancel', () => {
+      endDrag(dragLastX);
+    }, { passive: true });
+
+    // Mouse drag support (helps desktop users & DevTools mobile emulation)
+    heroCarousel.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      startDrag(e.clientX, e.clientY, e.target);
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragActive) return;
+      moveDrag(e.clientX, e.clientY, e);
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (!dragActive) return;
+      endDrag(e.clientX);
+    });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {

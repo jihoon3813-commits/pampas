@@ -411,12 +411,32 @@ h1, h2, h3, h4 {
   position: relative;
   overflow: hidden;
   box-sizing: border-box;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .hero-slides {
   position: relative;
   width: 100%;
   min-height: 100vh;
+  touch-action: pan-y;
+  overflow: hidden;
+}
+
+.hero-slide.is-dragging {
+  transition: none !important;
+  will-change: transform;
+}
+
+.hero-slide.is-dragging .hero-category,
+.hero-slide.is-dragging .hero-title,
+.hero-slide.is-dragging .hero-desc,
+.hero-slide.is-dragging .hero-actions,
+.hero-slide.is-dragging .hero-stats {
+  opacity: 1;
+  transform: none;
+  transition: none;
 }
 
 .hero-slide {
@@ -547,9 +567,16 @@ h1, h2, h3, h4 {
   border: none;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.28);
-  overflow: hidden;
+  overflow: visible;
   cursor: pointer;
+  touch-action: manipulation;
   transition: width 0.35s ease, background-color 0.25s ease;
+}
+
+.hero-dot::after {
+  content: '';
+  position: absolute;
+  inset: -12px -4px;
 }
 
 .hero-dot:hover {
