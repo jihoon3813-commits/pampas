@@ -1154,6 +1154,177 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Hero 3-banner animated video carousel
+  const heroCarousel = document.getElementById('hero');
+  if (heroCarousel) {
+    const slides = Array.from(heroCarousel.querySelectorAll('.hero-slide'));
+    const dots = Array.from(heroCarousel.querySelectorAll('.hero-dot'));
+    const prevBtn = heroCarousel.querySelector('.hero-arrow--prev');
+    const nextBtn = heroCarousel.querySelector('.hero-arrow--next');
+    const mobileMq = window.matchMedia('(max-width: 768px)');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const AUTOPLAY_MS = 3000;
+    let activeIndex = 0;
+    let autoplayTimer = null;
+    let isHovered = false;
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    const syncSlideVideoSource = (slide, shouldPlay) => {
+      const video = slide.querySelector('.hero-bg-video');
+      if (!video || reduceMotion) return;
+      const nextSrc = mobileMq.matches ? video.dataset.mobileSrc : video.dataset.desktopSrc;
+      if (!nextSrc) return;
+      if (video.dataset.currentSrc !== nextSrc) {
+        video.dataset.currentSrc = nextSrc;
+        video.classList.remove('is-ready');
+        video.src = nextSrc;
+        video.muted = true;
+        if (!video.dataset.listenersBound) {
+          video.dataset.listenersBound = 'true';
+          video.addEventListener('canplay', () => video.classList.add('is-ready'));
+          video.addEventListener('playing', () => video.classList.add('is-ready'));
+          video.addEventListener('error', () => video.classList.remove('is-ready'));
+        }
+        video.load();
+      }
+      if (shouldPlay) {
+        video.muted = true;
+        const p = video.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } else {
+        video.pause();
+      }
+    };
+
+    const restartDotProgress = (index) => {
+      dots.forEach((dot, i) => {
+        const isCurrent = i === index;
+        dot.classList.toggle('is-active', isCurrent);
+        dot.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+        const fill = dot.querySelector('.hero-dot-fill');
+        if (fill && isCurrent) {
+          fill.style.animation = 'none';
+          // Force reflow so the progress animation restarts cleanly
+          void fill.offsetWidth;
+          fill.style.animation = '';
+        }
+      });
+    };
+
+    const goToSlide = (targetIndex) => {
+      const nextIndex = (targetIndex + slides.length) % slides.length;
+      activeIndex = nextIndex;
+      const preloadIndex = (nextIndex + 1) % slides.length;
+
+      slides.forEach((slide, i) => {
+        const isCurrent = i === nextIndex;
+        slide.classList.toggle('is-active', isCurrent);
+        slide.setAttribute('aria-hidden', isCurrent ? 'false' : 'true');
+        if (isCurrent) {
+          syncSlideVideoSource(slide, true);
+        } else if (i === preloadIndex) {
+          syncSlideVideoSource(slide, false);
+        } else {
+          const v = slide.querySelector('.hero-bg-video');
+          if (v) v.pause();
+        }
+      });
+
+      restartDotProgress(nextIndex);
+    };
+
+    const stopAutoplay = () => {
+      if (autoplayTimer) {
+        clearInterval(autoplayTimer);
+        autoplayTimer = null;
+      }
+    };
+
+    const startAutoplay = () => {
+      stopAutoplay();
+      if (reduceMotion || slides.length <= 1 || isHovered || document.hidden) {
+        heroCarousel.classList.add('is-paused');
+        return;
+      }
+      heroCarousel.classList.remove('is-paused');
+      autoplayTimer = setInterval(() => {
+        goToSlide(activeIndex + 1);
+      }, AUTOPLAY_MS);
+    };
+
+    dots.forEach((dot) => {
+      dot.addEventListener('click', () => {
+        const idx = Number(dot.dataset.slideTo);
+        if (!Number.isNaN(idx)) {
+          goToSlide(idx);
+          startAutoplay();
+        }
+      });
+    });
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => {
+        goToSlide(activeIndex - 1);
+        startAutoplay();
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        goToSlide(activeIndex + 1);
+        startAutoplay();
+      });
+    }
+
+    // Pause subtly on desktop hover over controls
+    [prevBtn, nextBtn, ...dots].filter(Boolean).forEach((el) => {
+      el.addEventListener('mouseenter', () => { isHovered = true; startAutoplay(); });
+      el.addEventListener('mouseleave', () => { isHovered = false; startAutoplay(); });
+    });
+
+    // Touch swipe support on mobile
+    heroCarousel.addEventListener('touchstart', (e) => {
+      if (!e.touches || !e.touches.length) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    heroCarousel.addEventListener('touchend', (e) => {
+      if (!e.changedTouches || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        goToSlide(dx < 0 ? activeIndex + 1 : activeIndex - 1);
+        startAutoplay();
+      }
+    }, { passive: true });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopAutoplay();
+        slides.forEach((s) => {
+          const v = s.querySelector('.hero-bg-video');
+          if (v) v.pause();
+        });
+      } else {
+        syncSlideVideoSource(slides[activeIndex], true);
+        startAutoplay();
+      }
+    });
+
+    const handleMqChange = () => {
+      goToSlide(activeIndex);
+    };
+    if (typeof mobileMq.addEventListener === 'function') {
+      mobileMq.addEventListener('change', handleMqChange);
+    } else if (typeof mobileMq.addListener === 'function') {
+      mobileMq.addListener(handleMqChange);
+    }
+
+    goToSlide(0);
+    startAutoplay();
+  }
+
   // Hero section action buttons click protection
   const heroActionBtns = document.querySelectorAll('#hero .hero-actions a');
   heroActionBtns.forEach(btn => {

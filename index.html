@@ -100,48 +100,200 @@
 
   <main>
     
-    <!-- Hero Section (Dark Blue Premium AMEX Style) -->
-    <section class="hero-section" id="hero">
-      <div class="container hero-grid">
-        <div class="hero-text-side">
-          <h1 class="hero-title">
-            삶의 중요한 순간을<br>
-            <span class="text-highlight">품격 있게 연결하다.</span>
-          </h1>
-          <p class="hero-desc">
-            여행, 웨딩, 가족케어, 펫케어, 라이프서비스까지<br>
-            하나의 멤버십으로 누리는 새로운 라이프 혜택
-          </p>
-          <div class="hero-actions">
-            <a href="#apply" class="btn btn-gold-filled">내 혜택 확인하기</a>
-            <a href="#benefits" class="btn btn-outline-white">멤버십 알아보기</a>
+    <!-- Hero Section (3-Banner Animated Premium Carousel) -->
+    <section class="hero-section hero-carousel" id="hero" aria-roledescription="carousel" aria-label="HDONE 프리미엄 멤버십 메인 배너">
+      <div class="hero-slides">
+
+        <!-- Slide 1: All-in-One Premium Membership -->
+        <article class="hero-slide hero-slide--1 is-active" data-slide="0" aria-hidden="false">
+          <video
+            id="heroBgVideo"
+            class="hero-bg-video"
+            data-desktop-src="./images/hero-desktop.mp4"
+            data-mobile-src="./images/hero-mobile.mp4"
+            autoplay
+            muted
+            loop
+            playsinline
+            webkit-playsinline
+            disablepictureinpicture
+            preload="auto"
+            aria-hidden="true"
+          ></video>
+          <div class="hero-bg-overlay" aria-hidden="true"></div>
+          <div class="container hero-grid">
+            <div class="hero-text-side">
+              <span class="hero-category">HDONE MEMBERSHIP</span>
+              <h1 class="hero-title">
+                삶의 중요한 순간을<br>
+                <span class="text-highlight">품격 있게 연결하다.</span>
+              </h1>
+              <p class="hero-desc">
+                여행, 웨딩, 가족케어, 펫케어, 라이프서비스까지<br>
+                하나의 멤버십으로 누리는 새로운 라이프 혜택
+              </p>
+              <div class="hero-actions">
+                <a href="#apply" class="btn btn-gold-filled">내 혜택 확인하기</a>
+                <a href="#benefits" class="btn btn-outline-white">멤버십 알아보기</a>
+              </div>
+              <div class="hero-stats">
+                <div class="stat-item">
+                  <span class="stat-num">10만+</span>
+                  <span class="stat-label">누적 회원 수</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                  <span class="stat-num">300+</span>
+                  <span class="stat-label">브랜드 제휴사</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                  <span class="stat-num">24/7</span>
+                  <span class="stat-label">전문 상담 센터</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                  <span class="stat-num">5대</span>
+                  <span class="stat-label">핵심 라이프케어</span>
+                </div>
+              </div>
+            </div>
+            <div class="hero-card-side" style="pointer-events: none;"></div>
           </div>
-          <div class="hero-stats">
-            <div class="stat-item">
-              <span class="stat-num">10만+</span>
-              <span class="stat-label">누적 회원 수</span>
+        </article>
+
+        <!-- Slide 2: Cruise, Travel & Resort Benefits -->
+        <article class="hero-slide hero-slide--2" data-slide="1" aria-hidden="true">
+          <video
+            class="hero-bg-video"
+            data-desktop-src="./images/hero-slide2-desktop.mp4"
+            data-mobile-src="./images/hero-slide2-mobile.mp4"
+            muted
+            loop
+            playsinline
+            webkit-playsinline
+            disablepictureinpicture
+            preload="metadata"
+            aria-hidden="true"
+          ></video>
+          <div class="hero-bg-overlay" aria-hidden="true"></div>
+          <div class="container hero-grid">
+            <div class="hero-text-side">
+              <span class="hero-category">TRAVEL &amp; CRUISE</span>
+              <h2 class="hero-title">
+                일상을 벗어나는 순간,<br>
+                <span class="text-highlight">품격이 다른 여행의 시작.</span>
+              </h2>
+              <p class="hero-desc">
+                크루즈 할인부터 3박 5일 동남아 여행, 직영 리조트·국내 숙박까지<br>
+                HDONE 회원만을 위한 특별한 휴식 혜택을 경험해 보세요
+              </p>
+              <div class="hero-actions">
+                <a href="#apply" class="btn btn-gold-filled">여행 혜택 확인하기</a>
+                <a href="#benefits" class="btn btn-outline-white">제휴 혜택 보기</a>
+              </div>
+              <div class="hero-stats">
+                <div class="stat-item">
+                  <span class="stat-num">3박 5일</span>
+                  <span class="stat-label">동남아 여행</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                  <span class="stat-num">VIP</span>
+                  <span class="stat-label">크루즈 할인</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                  <span class="stat-num">직영</span>
+                  <span class="stat-label">오블라디 리조트</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                  <span class="stat-num">국내</span>
+                  <span class="stat-label">호텔·숙박</span>
+                </div>
+              </div>
             </div>
-            <div class="stat-divider"></div>
-            <div class="stat-item">
-              <span class="stat-num">300+</span>
-              <span class="stat-label">브랜드 제휴사</span>
-            </div>
-            <div class="stat-divider"></div>
-            <div class="stat-item">
-              <span class="stat-num">24/7</span>
-              <span class="stat-label">전문 상담 센터</span>
-            </div>
-            <div class="stat-divider"></div>
-            <div class="stat-item">
-              <span class="stat-num">5대</span>
-              <span class="stat-label">핵심 라이프케어</span>
-            </div>
+            <div class="hero-card-side" style="pointer-events: none;"></div>
           </div>
-        </div>
-        
-        <div class="hero-card-side" style="pointer-events: none;">
-          <!-- Empty container to let the full-bleed background image content remain fully visible on the right -->
-        </div>
+        </article>
+
+        <!-- Slide 3: Total Life Care & Exclusive Mall -->
+        <article class="hero-slide hero-slide--3" data-slide="2" aria-hidden="true">
+          <video
+            class="hero-bg-video"
+            data-desktop-src="./images/hero-slide3-desktop.mp4"
+            data-mobile-src="./images/hero-slide3-mobile.mp4"
+            muted
+            loop
+            playsinline
+            webkit-playsinline
+            disablepictureinpicture
+            preload="metadata"
+            aria-hidden="true"
+          ></video>
+          <div class="hero-bg-overlay" aria-hidden="true"></div>
+          <div class="container hero-grid">
+            <div class="hero-text-side">
+              <span class="hero-category">TOTAL LIFE CARE</span>
+              <h2 class="hero-title">
+                가족의 모든 순간을<br>
+                <span class="text-highlight">든든하고 세심하게 지키다.</span>
+              </h2>
+              <p class="hero-desc">
+                행사이행보증 기반 라이프케어와 24시간 전문 의전 서비스,<br>
+                회원 전용 쇼핑몰 혜택까지 한 번에 준비하세요
+              </p>
+              <div class="hero-actions">
+                <a href="#apply" class="btn btn-gold-filled">맞춤 상담 신청하기</a>
+                <a href="#benefits" class="btn btn-outline-white">라이프케어 보기</a>
+              </div>
+              <div class="hero-stats">
+                <div class="stat-item">
+                  <span class="stat-num">보증서</span>
+                  <span class="stat-label">행사이행 보장</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                  <span class="stat-num">1:1</span>
+                  <span class="stat-label">장례지도사</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                  <span class="stat-num">24/7</span>
+                  <span class="stat-label">긴급 의전팀</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                  <span class="stat-num">전용몰</span>
+                  <span class="stat-label">회원 특별가</span>
+                </div>
+              </div>
+            </div>
+            <div class="hero-card-side" style="pointer-events: none;"></div>
+          </div>
+        </article>
+
+      </div>
+
+      <!-- Carousel Navigation Controls -->
+      <button type="button" class="hero-arrow hero-arrow--prev" aria-label="이전 배너">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      </button>
+      <button type="button" class="hero-arrow hero-arrow--next" aria-label="다음 배너">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+      </button>
+
+      <div class="hero-dots" role="tablist" aria-label="배너 선택">
+        <button type="button" class="hero-dot is-active" data-slide-to="0" role="tab" aria-selected="true" aria-label="1번 배너: 프리미엄 멤버십">
+          <span class="hero-dot-fill"></span>
+        </button>
+        <button type="button" class="hero-dot" data-slide-to="1" role="tab" aria-selected="false" aria-label="2번 배너: 여행 및 크루즈 혜택">
+          <span class="hero-dot-fill"></span>
+        </button>
+        <button type="button" class="hero-dot" data-slide-to="2" role="tab" aria-selected="false" aria-label="3번 배너: 라이프케어 및 전용 쇼핑몰">
+          <span class="hero-dot-fill"></span>
+        </button>
       </div>
     </section>
 

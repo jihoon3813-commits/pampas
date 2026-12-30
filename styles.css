@@ -403,31 +403,295 @@ h1, h2, h3, h4 {
   }
 }
 
-/* Hero Section (Dark Blue Amex Platinum Style) */
+/* Hero Section (3-Banner Animated Premium Carousel) */
 .hero-section {
   background-color: var(--bg-dark-blue);
-  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.45) 50%, rgba(0, 0, 0, 0.1) 100%), url('https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_1920/v1782996332/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_09_44_17_l9wtm1.png');
-  background-size: cover;
-  background-position: center;
   color: var(--color-text-light);
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 100px 0 60px;
   position: relative;
   overflow: hidden;
   box-sizing: border-box;
 }
 
+.hero-slides {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+}
+
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 100px 0 80px;
+  background-color: var(--bg-dark-blue);
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.9s ease;
+  z-index: 0;
+  box-sizing: border-box;
+}
+
+.hero-slide.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 1;
+}
+
+/* Instant static posters / reduced-motion fallbacks per slide */
+.hero-slide--1 {
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.45) 50%, rgba(0, 0, 0, 0.1) 100%), url('https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_1920/v1782996332/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_09_44_17_l9wtm1.png');
+}
+
+.hero-slide--2 {
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 50%, rgba(0, 0, 0, 0.08) 100%), url('./images/hero-slide2-desktop.jpg');
+}
+
+.hero-slide--3 {
+  background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 50%, rgba(0, 0, 0, 0.08) 100%), url('./images/hero-slide3-desktop.jpg');
+}
+
+.hero-bg-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 75%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.hero-slide--2 .hero-bg-video,
+.hero-slide--3 .hero-bg-video {
+  object-position: center center;
+}
+
+.hero-bg-video.is-ready {
+  opacity: 1;
+}
+
+.hero-bg-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.46) 50%, rgba(0, 0, 0, 0.08) 100%);
+}
+
+/* Improved contrast on video backgrounds across all 3 slides */
+.hero-slide .hero-desc {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.hero-slide .hero-stats .stat-label {
+  color: rgba(255, 255, 255, 0.82);
+  word-break: keep-all;
+}
+
+/* Subtle entrance choreography when a slide becomes active */
+.hero-slide .hero-category,
+.hero-slide .hero-title,
+.hero-slide .hero-desc,
+.hero-slide .hero-actions,
+.hero-slide .hero-stats {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-slide.is-active .hero-category { opacity: 1; transform: translateY(0); transition-delay: 0.08s; }
+.hero-slide.is-active .hero-title    { opacity: 1; transform: translateY(0); transition-delay: 0.16s; }
+.hero-slide.is-active .hero-desc     { opacity: 1; transform: translateY(0); transition-delay: 0.24s; }
+.hero-slide.is-active .hero-actions  { opacity: 1; transform: translateY(0); transition-delay: 0.32s; }
+.hero-slide.is-active .hero-stats    { opacity: 1; transform: translateY(0); transition-delay: 0.40s; }
+
+/* Carousel arrows & progress indicators */
+.hero-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 15, 38, 0.28);
+  color: rgba(255, 255, 255, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease, color 0.25s ease;
+}
+
+.hero-arrow:hover {
+  background: rgba(0, 15, 38, 0.58);
+  border-color: var(--color-gold);
+  color: var(--color-gold);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.hero-arrow--prev { left: 24px; }
+.hero-arrow--next { right: 24px; }
+
+.hero-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hero-dot {
+  position: relative;
+  width: 34px;
+  height: 4px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+  cursor: pointer;
+  transition: width 0.35s ease, background-color 0.25s ease;
+}
+
+.hero-dot:hover {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.hero-dot.is-active {
+  width: 56px;
+}
+
+.hero-dot-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--color-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  border-radius: 999px;
+}
+
+.hero-dot.is-active .hero-dot-fill {
+  animation: heroProgressFill 3s linear forwards;
+}
+
+.hero-carousel.is-paused .hero-dot.is-active .hero-dot-fill {
+  animation-play-state: paused;
+}
+
+@keyframes heroProgressFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
 @media (max-width: 768px) {
-  .hero-section {
-    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0.8) 100%), url('https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_800/v1783002881/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_11_34_21_c8y8db.png');
-    background-position: center;
+  .hero-slide {
+    align-items: flex-start;
+    padding: 80px 0 56px;
+  }
+
+  .hero-slide .hero-category {
+    margin-bottom: 10px;
+  }
+
+  .hero-slide .hero-title {
+    margin-bottom: 12px;
+  }
+
+  .hero-slide .hero-desc {
+    margin-bottom: 18px;
+  }
+
+  .hero-slide .hero-actions {
+    gap: 10px;
+  }
+
+  .hero-slide .hero-actions .btn {
+    padding: 11px 18px !important;
+  }
+
+  .hero-slide .hero-stats {
+    margin-top: 22px;
+    padding-top: 16px;
+    gap: 8px !important;
+  }
+
+  .hero-slide .hero-stats .stat-num {
+    font-size: 16px !important;
+  }
+
+  .hero-slide .hero-stats .stat-label {
+    font-size: 10.5px !important;
+    white-space: nowrap;
+  }
+
+  .hero-slide--1 {
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.56) 100%), url('https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_800/v1783002881/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_11_34_21_c8y8db.png');
+  }
+
+  .hero-slide--2 {
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.56) 100%), url('./images/hero-slide2-mobile.jpg');
+  }
+
+  .hero-slide--3 {
+    background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.48) 44%, rgba(0, 0, 0, 0.16) 72%, rgba(0, 0, 0, 0.56) 100%), url('./images/hero-slide3-mobile.jpg');
+  }
+
+  .hero-bg-video {
+    object-position: center bottom;
+  }
+
+  .hero-bg-overlay {
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.52) 42%, rgba(0, 0, 0, 0.18) 70%, rgba(0, 0, 0, 0.62) 100%);
+  }
+
+  .hero-arrow {
+    display: none;
+  }
+
+  .hero-dots {
+    bottom: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-bg-video {
+    display: none;
+  }
+  .hero-slide,
+  .hero-slide .hero-category,
+  .hero-slide .hero-title,
+  .hero-slide .hero-desc,
+  .hero-slide .hero-actions,
+  .hero-slide .hero-stats {
+    transition: none;
+    transform: none;
+    opacity: 1;
+  }
+  .hero-dot.is-active .hero-dot-fill {
+    animation: none;
+    transform: scaleX(1);
   }
 }
 
 .hero-grid {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
   gap: 60px;
