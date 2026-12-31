@@ -1162,7 +1162,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const dots = Array.from(heroCarousel.querySelectorAll('.hero-dot'));
     const prevBtn = heroCarousel.querySelector('.hero-arrow--prev');
     const nextBtn = heroCarousel.querySelector('.hero-arrow--next');
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const AUTOPLAY_MS = 2000;
     const SLIDE_TRANSITION = 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
     const slideCount = originalSlides.length;
@@ -1198,6 +1197,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let snapTimer = null;
     let isHovered = false;
     let isTransitioning = false;
+    let suppressClick = false;
+    let lastTouchTime = 0;
+
+    const getCarouselWidth = () =>
+      heroCarousel.getBoundingClientRect().width || heroCarousel.offsetWidth || window.innerWidth || 1;
 
     const clearSnapTimer = () => {
       if (snapTimer) {
@@ -1208,9 +1212,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const applyTrackTransform = (index, animate, offsetPx = 0) => {
       if (!track) return;
-      track.style.transition = animate && !reduceMotion ? SLIDE_TRANSITION : 'none';
+      track.style.transition = animate ? SLIDE_TRANSITION : 'none';
       if (offsetPx) {
-        track.style.transform = `translate3d(calc(${-index * 100}% + ${offsetPx}px), 0, 0)`;
+        const basePx = -index * getCarouselWidth();
+        track.style.transform = `translate3d(${basePx + offsetPx}px, 0, 0)`;
       } else {
         track.style.transform = `translate3d(${-index * 100}%, 0, 0)`;
       }
@@ -1269,7 +1274,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       trackIndex = nextTrack;
       activeIndex = ((nextTrack - 1) % slideCount + slideCount) % slideCount;
-      isTransitioning = Boolean(animate && !reduceMotion);
+      isTransitioning = Boolean(animate);
 
       applyTrackTransform(trackIndex, animate);
       syncActiveState();
@@ -1305,7 +1310,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const startAutoplay = () => {
       stopAutoplay();
-      if (reduceMotion || slideCount <= 1 || isHovered || document.hidden) {
+      if (slideCount <= 1 || isHovered || document.hidden) {
         heroCarousel.classList.add('is-paused');
         return;
       }
@@ -1347,7 +1352,7 @@ document.addEventListener('DOMContentLoaded', () => {
       el.addEventListener('mouseleave', () => { isHovered = false; startAutoplay(); });
     });
 
-    // Touch & pointer drag swipe support (real-time horizontal sliding on mobile + desktop)
+    // Touch & mouse drag swipe support (works anywhere on banner, even starting on CTA buttons)
     let dragActive = false;
     let dragLocked = null; // 'x' | 'y' | null
     let touchStartX = 0;
@@ -1356,10 +1361,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const startDrag = (clientX, clientY, target) => {
       if (slideCount <= 1 || !track) return;
-      if (target && target.closest('a, button, .hero-dots, .hero-arrow')) return;
+      if (target && target.closest('.hero-dots, .hero-arrow')) return;
       normalizeTrackBounds();
       dragActive = true;
       dragLocked = null;
+      suppressClick = false;
       touchStartX = clientX;
       touchStartY = clientY;
       dragLastX = clientX;
@@ -1375,6 +1381,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
         dragLocked = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
         if (dragLocked === 'x') {
+          suppressClick = true;
           stopAutoplay();
           heroCarousel.classList.add('is-paused');
           track.classList.add('is-dragging');
@@ -1398,7 +1405,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const endX = typeof clientX === 'number' ? clientX : dragLastX;
       const dx = endX - touchStartX;
-      const width = heroCarousel.offsetWidth || window.innerWidth || 1;
+      const width = getCarouselWidth();
       const threshold = Math.min(60, Math.max(32, width * 0.12));
 
       dragLocked = null;
@@ -1410,40 +1417,63 @@ document.addEventListener('DOMContentLoaded', () => {
         applyTrackTransform(trackIndex, true);
       }
 
+      if (suppressClick) {
+        setTimeout(() => { suppressClick = false; }, 120);
+      }
+
       startAutoplay();
     };
 
+    // Cancel click navigation if user just swiped horizontally across a link/button
+    heroCarousel.addEventListener('click', (e) => {
+      if (suppressClick) {
+        e.preventDefault();
+        e.stopPropagation();
+        suppressClick = false;
+      }
+    }, true);
+
     heroCarousel.addEventListener('touchstart', (e) => {
       if (!e.touches || e.touches.length !== 1) return;
+      lastTouchTime = Date.now();
       startDrag(e.touches[0].clientX, e.touches[0].clientY, e.target);
     }, { passive: true });
 
     heroCarousel.addEventListener('touchmove', (e) => {
       if (!e.touches || e.touches.length !== 1) return;
+      lastTouchTime = Date.now();
       moveDrag(e.touches[0].clientX, e.touches[0].clientY, e);
     }, { passive: false });
 
     heroCarousel.addEventListener('touchend', (e) => {
+      lastTouchTime = Date.now();
       const endX = e.changedTouches && e.changedTouches.length ? e.changedTouches[0].clientX : undefined;
       endDrag(endX);
     }, { passive: true });
 
     heroCarousel.addEventListener('touchcancel', () => {
+      lastTouchTime = Date.now();
       endDrag(dragLastX);
     }, { passive: true });
 
-    // Mouse drag support (helps desktop users & DevTools mobile emulation)
+    // Mouse drag support (ignore synthetic mouse events right after touch)
     heroCarousel.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || Date.now() - lastTouchTime < 800) return;
       startDrag(e.clientX, e.clientY, e.target);
     });
     window.addEventListener('mousemove', (e) => {
-      if (!dragActive) return;
+      if (!dragActive || Date.now() - lastTouchTime < 800) return;
       moveDrag(e.clientX, e.clientY, e);
     });
     window.addEventListener('mouseup', (e) => {
-      if (!dragActive) return;
+      if (!dragActive || Date.now() - lastTouchTime < 800) return;
       endDrag(e.clientX);
+    });
+
+    window.addEventListener('resize', () => {
+      if (!dragActive && !isTransitioning) {
+        applyTrackTransform(trackIndex, false);
+      }
     });
 
     document.addEventListener('visibilitychange', () => {
