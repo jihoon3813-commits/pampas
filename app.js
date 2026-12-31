@@ -1154,79 +1154,43 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Hero 3-banner horizontal image slider (infinite loop + touch/mouse drag)
+  // Hero 3-banner dissolve (fade in/out) slider + touch/mouse swipe
   const heroCarousel = document.getElementById('hero');
   if (heroCarousel) {
     const track = heroCarousel.querySelector('.hero-slides');
-    const originalSlides = Array.from(heroCarousel.querySelectorAll('.hero-slide'));
+    const slides = Array.from(heroCarousel.querySelectorAll('.hero-slide'));
     const dots = Array.from(heroCarousel.querySelectorAll('.hero-dot'));
     const prevBtn = heroCarousel.querySelector('.hero-arrow--prev');
     const nextBtn = heroCarousel.querySelector('.hero-arrow--next');
     const AUTOPLAY_MS = 2000;
-    const SLIDE_TRANSITION = 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
-    const slideCount = originalSlides.length;
-
-    const makeClone = (slide) => {
-      const clone = slide.cloneNode(true);
-      clone.classList.remove('is-active');
-      clone.setAttribute('aria-hidden', 'true');
-      clone.dataset.clone = 'true';
-      const h1 = clone.querySelector('h1.hero-title');
-      if (h1) {
-        const h2 = document.createElement('h2');
-        h2.className = h1.className;
-        h2.innerHTML = h1.innerHTML;
-        h1.replaceWith(h2);
-      }
-      clone.querySelectorAll('a, button').forEach((el) => {
-        el.setAttribute('tabindex', '-1');
-      });
-      return clone;
-    };
-
-    if (track && slideCount > 1) {
-      const firstClone = makeClone(originalSlides[0]);
-      const lastClone = makeClone(originalSlides[slideCount - 1]);
-      track.insertBefore(lastClone, originalSlides[0]);
-      track.appendChild(firstClone);
-    }
+    const FADE_MS = 850;
+    const slideCount = slides.length;
 
     let activeIndex = 0;
-    let trackIndex = slideCount > 1 ? 1 : 0;
     let autoplayTimer = null;
-    let snapTimer = null;
+    let cleanupTimer = null;
     let isHovered = false;
-    let isTransitioning = false;
     let suppressClick = false;
     let lastTouchTime = 0;
 
     const getCarouselWidth = () =>
       heroCarousel.getBoundingClientRect().width || heroCarousel.offsetWidth || window.innerWidth || 1;
 
-    const clearSnapTimer = () => {
-      if (snapTimer) {
-        clearTimeout(snapTimer);
-        snapTimer = null;
+    const clearCleanupTimer = () => {
+      if (cleanupTimer) {
+        clearTimeout(cleanupTimer);
+        cleanupTimer = null;
       }
     };
 
-    const applyTrackTransform = (index, animate, offsetPx = 0) => {
-      if (!track) return;
-      track.style.transition = animate ? SLIDE_TRANSITION : 'none';
-      if (offsetPx) {
-        const basePx = -index * getCarouselWidth();
-        track.style.transform = `translate3d(${basePx + offsetPx}px, 0, 0)`;
-      } else {
-        track.style.transform = `translate3d(${-index * 100}%, 0, 0)`;
-      }
-    };
-
-    const syncActiveState = () => {
-      originalSlides.forEach((slide, i) => {
-        const isCurrent = i === activeIndex;
-        slide.classList.toggle('is-active', isCurrent);
-        slide.setAttribute('aria-hidden', isCurrent ? 'false' : 'true');
-      });
+    const resetSlideInlineStyles = (slide) => {
+      if (!slide) return;
+      slide.classList.remove('is-dragging');
+      slide.style.opacity = '';
+      slide.style.visibility = '';
+      slide.style.transform = '';
+      slide.style.zIndex = '';
+      slide.style.transition = '';
     };
 
     const restartDotProgress = (index) => {
@@ -1244,62 +1208,43 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     };
 
-    const normalizeTrackBounds = () => {
-      if (slideCount <= 1) {
-        isTransitioning = false;
-        return;
-      }
-      clearSnapTimer();
-      let snapped = false;
-      if (trackIndex === 0) {
-        trackIndex = slideCount;
-        snapped = true;
-      } else if (trackIndex === slideCount + 1) {
-        trackIndex = 1;
-        snapped = true;
-      }
-      if (snapped && track) {
-        applyTrackTransform(trackIndex, false);
-        void track.offsetWidth;
-      }
-      isTransitioning = false;
-    };
-
-    const goToTrackIndex = (targetTrackIndex, animate = true) => {
-      if (slideCount <= 1 || !track) return;
-      clearSnapTimer();
-      let nextTrack = targetTrackIndex;
-      if (nextTrack < 0) nextTrack = 0;
-      if (nextTrack > slideCount + 1) nextTrack = slideCount + 1;
-
-      trackIndex = nextTrack;
-      activeIndex = ((nextTrack - 1) % slideCount + slideCount) % slideCount;
-      isTransitioning = Boolean(animate);
-
-      applyTrackTransform(trackIndex, animate);
-      syncActiveState();
-      restartDotProgress(activeIndex);
-
-      if (isTransitioning) {
-        snapTimer = setTimeout(normalizeTrackBounds, 620);
-      } else {
-        normalizeTrackBounds();
-      }
-    };
-
-    const goToSlide = (targetIndex, animate = true) => {
+    const goToSlide = (targetIndex, opts = {}) => {
       if (slideCount <= 1) return;
-      const wrapped = ((targetIndex % slideCount) + slideCount) % slideCount;
-      normalizeTrackBounds();
-      goToTrackIndex(wrapped + 1, animate);
-    };
+      const nextIndex = ((targetIndex % slideCount) + slideCount) % slideCount;
+      const prevIndex = activeIndex;
+      const immediate = Boolean(opts.immediate);
 
-    if (track) {
-      track.addEventListener('transitionend', (e) => {
-        if (e.target !== track || e.propertyName !== 'transform') return;
-        normalizeTrackBounds();
+      clearCleanupTimer();
+      slides.forEach((s) => {
+        s.classList.remove('is-leaving');
+        if (!opts.keepInline) resetSlideInlineStyles(s);
       });
-    }
+
+      activeIndex = nextIndex;
+
+      if (nextIndex !== prevIndex && !immediate && !opts.keepInline) {
+        const prevSlide = slides[prevIndex];
+        prevSlide.classList.add('is-leaving');
+      }
+
+      slides.forEach((slide, i) => {
+        const isCurrent = i === nextIndex;
+        slide.classList.toggle('is-active', isCurrent);
+        slide.setAttribute('aria-hidden', isCurrent ? 'false' : 'true');
+      });
+
+      restartDotProgress(nextIndex);
+
+      if (nextIndex !== prevIndex || opts.keepInline) {
+        cleanupTimer = setTimeout(() => {
+          slides.forEach((s) => {
+            s.classList.remove('is-leaving');
+            resetSlideInlineStyles(s);
+          });
+          cleanupTimer = null;
+        }, FADE_MS + 60);
+      }
+    };
 
     const stopAutoplay = () => {
       if (autoplayTimer) {
@@ -1316,8 +1261,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       heroCarousel.classList.remove('is-paused');
       autoplayTimer = setInterval(() => {
-        if (isTransitioning) normalizeTrackBounds();
-        goToTrackIndex(trackIndex + 1, true);
+        goToSlide(activeIndex + 1);
       }, AUTOPLAY_MS);
     };
 
@@ -1325,7 +1269,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dot.addEventListener('click', () => {
         const idx = Number(dot.dataset.slideTo);
         if (!Number.isNaN(idx)) {
-          goToSlide(idx, true);
+          goToSlide(idx);
           startAutoplay();
         }
       });
@@ -1333,15 +1277,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (prevBtn) {
       prevBtn.addEventListener('click', () => {
-        if (isTransitioning) normalizeTrackBounds();
-        goToTrackIndex(trackIndex - 1, true);
+        goToSlide(activeIndex - 1);
         startAutoplay();
       });
     }
     if (nextBtn) {
       nextBtn.addEventListener('click', () => {
-        if (isTransitioning) normalizeTrackBounds();
-        goToTrackIndex(trackIndex + 1, true);
+        goToSlide(activeIndex + 1);
         startAutoplay();
       });
     }
@@ -1352,27 +1294,33 @@ document.addEventListener('DOMContentLoaded', () => {
       el.addEventListener('mouseleave', () => { isHovered = false; startAutoplay(); });
     });
 
-    // Touch & mouse drag swipe support (works anywhere on banner, even starting on CTA buttons)
+    // Touch & mouse swipe support with smooth crossfade preview (works even starting on CTA buttons)
     let dragActive = false;
     let dragLocked = null; // 'x' | 'y' | null
     let touchStartX = 0;
     let touchStartY = 0;
     let dragLastX = 0;
+    let dragNeighborIdx = null;
 
     const startDrag = (clientX, clientY, target) => {
-      if (slideCount <= 1 || !track) return;
+      if (slideCount <= 1) return;
       if (target && target.closest('.hero-dots, .hero-arrow')) return;
-      normalizeTrackBounds();
+      clearCleanupTimer();
+      slides.forEach((s) => {
+        s.classList.remove('is-leaving');
+        resetSlideInlineStyles(s);
+      });
       dragActive = true;
       dragLocked = null;
       suppressClick = false;
       touchStartX = clientX;
       touchStartY = clientY;
       dragLastX = clientX;
+      dragNeighborIdx = null;
     };
 
     const moveDrag = (clientX, clientY, event) => {
-      if (!dragActive || !track) return;
+      if (!dragActive) return;
       const dx = clientX - touchStartX;
       const dy = clientY - touchStartY;
       dragLastX = clientX;
@@ -1384,22 +1332,45 @@ document.addEventListener('DOMContentLoaded', () => {
           suppressClick = true;
           stopAutoplay();
           heroCarousel.classList.add('is-paused');
-          track.classList.add('is-dragging');
+          if (track) track.classList.add('is-dragging');
         }
       }
 
       if (dragLocked !== 'x') return;
       if (event && event.cancelable) event.preventDefault();
-      applyTrackTransform(trackIndex, false, dx);
+
+      const width = getCarouselWidth();
+      const dir = dx < 0 ? 1 : -1;
+      const nextIdx = (activeIndex + dir + slideCount) % slideCount;
+      const progress = Math.min(1, Math.abs(dx) / (width * 0.65));
+
+      if (dragNeighborIdx !== null && dragNeighborIdx !== nextIdx) {
+        resetSlideInlineStyles(slides[dragNeighborIdx]);
+      }
+      dragNeighborIdx = nextIdx;
+
+      const curSlide = slides[activeIndex];
+      const nextSlide = slides[nextIdx];
+
+      curSlide.classList.add('is-dragging');
+      curSlide.style.zIndex = '1';
+      curSlide.style.opacity = String(1 - progress * 0.35);
+      curSlide.style.transform = `translate3d(${dx * 0.12}px, 0, 0)`;
+
+      nextSlide.classList.add('is-dragging');
+      nextSlide.style.zIndex = '2';
+      nextSlide.style.opacity = String(progress);
+      nextSlide.style.transform = `translate3d(${(1 - progress) * dir * 18}px, 0, 0)`;
     };
 
     const endDrag = (clientX) => {
-      if (!dragActive || !track) return;
+      if (!dragActive) return;
       dragActive = false;
-      track.classList.remove('is-dragging');
+      if (track) track.classList.remove('is-dragging');
 
-      if (dragLocked !== 'x') {
+      if (dragLocked !== 'x' || dragNeighborIdx === null) {
         dragLocked = null;
+        dragNeighborIdx = null;
         return;
       }
 
@@ -1407,14 +1378,41 @@ document.addEventListener('DOMContentLoaded', () => {
       const dx = endX - touchStartX;
       const width = getCarouselWidth();
       const threshold = Math.min(60, Math.max(32, width * 0.12));
+      const nextIdx = dragNeighborIdx;
+      const curSlide = slides[activeIndex];
+      const nextSlide = slides[nextIdx];
+      const shouldCommit = Math.abs(dx) >= threshold;
 
       dragLocked = null;
-      if (dx <= -threshold) {
-        goToTrackIndex(trackIndex + 1, true);
-      } else if (dx >= threshold) {
-        goToTrackIndex(trackIndex - 1, true);
+      dragNeighborIdx = null;
+
+      const ease = 'opacity 0.5s cubic-bezier(0.25, 0.1, 0.25, 1), transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
+      curSlide.classList.remove('is-dragging');
+      nextSlide.classList.remove('is-dragging');
+      curSlide.style.transition = ease;
+      nextSlide.style.transition = ease;
+
+      if (shouldCommit) {
+        curSlide.style.zIndex = '1';
+        curSlide.style.opacity = '0';
+        curSlide.style.transform = 'translate3d(0, 0, 0)';
+        nextSlide.style.zIndex = '2';
+        nextSlide.style.opacity = '1';
+        nextSlide.style.transform = 'translate3d(0, 0, 0)';
+        goToSlide(nextIdx, { keepInline: true });
       } else {
-        applyTrackTransform(trackIndex, true);
+        curSlide.style.zIndex = '2';
+        curSlide.style.opacity = '1';
+        curSlide.style.transform = 'translate3d(0, 0, 0)';
+        nextSlide.style.zIndex = '1';
+        nextSlide.style.opacity = '0';
+        nextSlide.style.transform = 'translate3d(0, 0, 0)';
+        clearCleanupTimer();
+        cleanupTimer = setTimeout(() => {
+          resetSlideInlineStyles(curSlide);
+          resetSlideInlineStyles(nextSlide);
+          cleanupTimer = null;
+        }, 560);
       }
 
       if (suppressClick) {
@@ -1470,24 +1468,15 @@ document.addEventListener('DOMContentLoaded', () => {
       endDrag(e.clientX);
     });
 
-    window.addEventListener('resize', () => {
-      if (!dragActive && !isTransitioning) {
-        applyTrackTransform(trackIndex, false);
-      }
-    });
-
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         stopAutoplay();
-        normalizeTrackBounds();
       } else {
         startAutoplay();
       }
     });
 
-    applyTrackTransform(trackIndex, false);
-    syncActiveState();
-    restartDotProgress(activeIndex);
+    goToSlide(0, { immediate: true });
     startAutoplay();
   }
 
