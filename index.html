@@ -98,41 +98,24 @@
 
   <main>
     
-    <!-- Hero Section (3-Banner Animated Premium Carousel) -->
+    <!-- Hero Section (3-Banner Image Slider) -->
     <section class="hero-section hero-carousel" id="hero" aria-roledescription="carousel" aria-label="HDONE 프리미엄 멤버십 메인 배너">
       <div class="hero-slides">
 
         <!-- Slide 1: All-in-One Premium Membership -->
         <article class="hero-slide hero-slide--1 is-active" data-slide="0" aria-hidden="false">
-          <video
-            id="heroBgVideo"
-            class="hero-bg-video"
-            data-desktop-src="./images/hero-desktop.mp4"
-            data-mobile-src="./images/hero-mobile.mp4"
-            autoplay
-            muted
-            loop
-            playsinline
-            webkit-playsinline
-            disablepictureinpicture
-            preload="auto"
-            aria-hidden="true"
-          ></video>
-          <script>
-            (function () {
-              if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-              var v = document.getElementById('heroBgVideo');
-              if (!v) return;
-              var src = (window.matchMedia && window.matchMedia('(max-width: 768px)').matches)
-                ? v.dataset.mobileSrc
-                : v.dataset.desktopSrc;
-              v.src = src;
-              v.dataset.currentSrc = src;
-              v.muted = true;
-              var p = v.play();
-              if (p && p.catch) p.catch(function () {});
-            })();
-          </script>
+          <picture class="hero-bg-media" aria-hidden="true">
+            <source media="(max-width: 768px)" srcset="https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_800/v1783002881/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_11_34_21_c8y8db.png">
+            <img
+              class="hero-bg-image"
+              src="https://res.cloudinary.com/dfkntvpmv/image/upload/f_auto,q_auto,w_1920/v1782996332/ChatGPT_Image_2026%EB%85%84_7%EC%9B%94_2%EC%9D%BC_%EC%98%A4%ED%9B%84_09_44_17_l9wtm1.png"
+              alt=""
+              loading="eager"
+              fetchpriority="high"
+              decoding="async"
+              draggable="false"
+            >
+          </picture>
           <div class="hero-bg-overlay" aria-hidden="true"></div>
           <div class="container hero-grid">
             <div class="hero-text-side">
@@ -177,18 +160,17 @@
 
         <!-- Slide 2: Cruise, Travel & Resort Benefits -->
         <article class="hero-slide hero-slide--2" data-slide="1" aria-hidden="true">
-          <video
-            class="hero-bg-video"
-            data-desktop-src="./images/hero-slide2-desktop.mp4"
-            data-mobile-src="./images/hero-slide2-mobile.mp4"
-            muted
-            loop
-            playsinline
-            webkit-playsinline
-            disablepictureinpicture
-            preload="metadata"
-            aria-hidden="true"
-          ></video>
+          <picture class="hero-bg-media" aria-hidden="true">
+            <source media="(max-width: 768px)" srcset="./images/hero-slide2-mobile.jpg">
+            <img
+              class="hero-bg-image"
+              src="./images/hero-slide2-desktop.jpg"
+              alt=""
+              loading="eager"
+              decoding="async"
+              draggable="false"
+            >
+          </picture>
           <div class="hero-bg-overlay" aria-hidden="true"></div>
           <div class="container hero-grid">
             <div class="hero-text-side">
@@ -233,18 +215,17 @@
 
         <!-- Slide 3: Total Life Care & Exclusive Mall -->
         <article class="hero-slide hero-slide--3" data-slide="2" aria-hidden="true">
-          <video
-            class="hero-bg-video"
-            data-desktop-src="./images/hero-slide3-desktop.mp4"
-            data-mobile-src="./images/hero-slide3-mobile.mp4"
-            muted
-            loop
-            playsinline
-            webkit-playsinline
-            disablepictureinpicture
-            preload="metadata"
-            aria-hidden="true"
-          ></video>
+          <picture class="hero-bg-media" aria-hidden="true">
+            <source media="(max-width: 768px)" srcset="./images/hero-slide3-mobile.jpg">
+            <img
+              class="hero-bg-image"
+              src="./images/hero-slide3-desktop.jpg"
+              alt=""
+              loading="eager"
+              decoding="async"
+              draggable="false"
+            >
+          </picture>
           <div class="hero-bg-overlay" aria-hidden="true"></div>
           <div class="container hero-grid">
             <div class="hero-text-side">
