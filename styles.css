@@ -569,7 +569,7 @@ h1, h2, h3, h4 {
 }
 
 .hero-dot.is-active .hero-dot-fill {
-  animation: heroProgressFill 3s linear forwards;
+  animation: heroProgressFill 2s linear forwards;
 }
 
 .hero-carousel.is-paused .hero-dot.is-active .hero-dot-fill {

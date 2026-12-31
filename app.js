@@ -1163,7 +1163,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const prevBtn = heroCarousel.querySelector('.hero-arrow--prev');
     const nextBtn = heroCarousel.querySelector('.hero-arrow--next');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const AUTOPLAY_MS = 3000;
+    const AUTOPLAY_MS = 2000;
     const SLIDE_TRANSITION = 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
     const slideCount = originalSlides.length;
 
