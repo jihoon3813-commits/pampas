@@ -1422,6 +1422,11 @@ document.addEventListener('DOMContentLoaded', () => {
       startAutoplay();
     };
 
+    // Prevent native HTML5 drag ghost on links/images inside hero (fixes drag freeze over CTA links)
+    heroCarousel.addEventListener('dragstart', (e) => {
+      e.preventDefault();
+    });
+
     // Cancel click navigation if user just swiped horizontally across a link/button
     heroCarousel.addEventListener('click', (e) => {
       if (suppressClick) {

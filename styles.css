@@ -479,6 +479,11 @@ h1, h2, h3, h4 {
   visibility: visible;
 }
 
+.hero-slide a,
+.hero-slide button {
+  -webkit-user-drag: none;
+}
+
 .hero-bg-media {
   position: absolute;
   inset: 0;
